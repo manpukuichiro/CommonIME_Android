@@ -210,8 +210,10 @@ class FlickKey(
             fillColor = if (isPressed) palette.pressed else palette.paper,
             shadowColor = palette.keyShadow,
             borderColor = palette.border,
+            bevelColor = palette.keyBevel,
+            highlightColor = palette.keyHighlight,
         )
-        val pressOffset = if (isPressed) 0.5f * density else 0f
+        val faceCenterY = KeyboardStyle.keyFaceCenterY(height, density, isPressed)
         paint.typeface = Typeface.DEFAULT
         paint.textAlign = Paint.Align.CENTER
         val compact = height / density < 55
@@ -219,7 +221,7 @@ class FlickKey(
             val sideSize = (if (compact) 12.5f else 14f) * density
             val centerSize = (if (compact) 15f else 17f) * density
             val cx = width * 0.5f
-            val cy = height * 0.52f + pressOffset
+            val cy = faceCenterY + height * 0.02f
             val spreadX = minOf(width * 0.27f, 18f * density)
             val spreadY = minOf(height * 0.25f, 16f * density)
 
@@ -245,7 +247,7 @@ class FlickKey(
             canvas.drawText(
                 kana[if (isPressed) direction else 0].toString(),
                 width / 2f,
-                height / 2f + pressOffset - (paint.ascent() + paint.descent()) / 2f,
+                faceCenterY - (paint.ascent() + paint.descent()) / 2f,
                 paint,
             )
         }

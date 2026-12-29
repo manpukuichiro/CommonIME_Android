@@ -69,6 +69,7 @@ class CommonImeService : InputMethodService() {
     private var japaneseLayout = "flick"
     private val japaneseQwerty get() = mode == "あ" && japaneseLayout == "qwerty" && !password
     private val readingHistory = ArrayDeque<Pair<String, Int>>()
+    private var undoKey: OperationKey? = null
     private var spaceKey: OperationKey? = null
     private val enterKeys = mutableListOf<OperationKey>()
     /** Words that may follow the committed text, shown while nothing is being typed. */
@@ -793,7 +794,10 @@ class CommonImeService : InputMethodService() {
         ) {
             val undoEntry = targetReading to result.text
             commitLive(asyncFinalize = false, suggestAfter = false)
-            if (reading.isEmpty()) lastAutoCommitted = undoEntry
+            if (reading.isEmpty()) {
+                lastAutoCommitted = undoEntry
+                renderState()
+            }
             return
         }
         // Case 2: long clause (>6 segments) commits leading segments and keeps the tail live.
@@ -1547,6 +1551,7 @@ class CommonImeService : InputMethodService() {
                 }
             }.also { addView(it, LinearLayout.LayoutParams(0, -1, weight)) }
         }
+        undoKey = null
         spaceKey = null
         enterKeys.clear()
         shiftKey = null
@@ -1560,7 +1565,7 @@ class CommonImeService : InputMethodService() {
             for (r in 0..3) {
                 val line = row().apply { layoutParams.height = keyDp(if (resources.configuration.orientation == 2) 46 else 70) }
                 when (r) {
-                    0 -> line.operation("undo", "未確定の入力を戻す", action = ::undoReading)
+                    0 -> undoKey = line.operation("undo", "未確定の入力を戻す", action = ::undoReading)
                     1 -> line.cursorKey(-1)
                     2 -> line.operation("?123", "数字と記号") { changeMode("123") }
                     3 -> line.languageToggle()
@@ -1975,6 +1980,11 @@ class CommonImeService : InputMethodService() {
         candidates?.visibility = if (mode == "あ" && !password && (reading.isNotEmpty() || showingNext)) View.VISIBLE else View.GONE
         status?.visibility = if (reading.isEmpty() && !showingNext) View.VISIBLE else View.GONE
         boundaryControls?.visibility = if (liveActive && liveEditing && reading.isNotEmpty() && state != null) View.VISIBLE else View.GONE
+        undoKey?.isEnabled = if (liveActive) {
+            (reading.isEmpty() && lastAutoCommitted != null) || readingHistory.isNotEmpty()
+        } else {
+            converting || busy || readingHistory.isNotEmpty()
+        }
         spaceKey?.caption = if (reading.isNotEmpty()) "変換" else null
         val enterLabel = EnterKeyLabel.of(currentInputEditorInfo, reading.isNotEmpty() && mode == "あ")
         enterKeys.forEach {

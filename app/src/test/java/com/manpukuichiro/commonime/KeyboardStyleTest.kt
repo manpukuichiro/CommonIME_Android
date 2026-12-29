@@ -32,4 +32,14 @@ class KeyboardStyleTest {
         assertTrue(lightAlpha in 0x20..0x80)
         assertTrue(darkAlpha in 0x20..0x80)
     }
+
+    @Test
+    fun sculptedKeyFaceCenterTravelsDownOnPress() {
+        val restY = KeyboardStyle.keyFaceCenterY(height = 180, density = 3f, pressed = false)
+        val pressedY = KeyboardStyle.keyFaceCenterY(height = 180, density = 3f, pressed = true)
+        val flatY = KeyboardStyle.keyFaceCenterY(height = 180, density = 3f, pressed = true, flat = true)
+        assertTrue(restY < 90f)
+        assertTrue(pressedY > restY)
+        assertEquals(90f, flatY, 0.01f)
+    }
 }

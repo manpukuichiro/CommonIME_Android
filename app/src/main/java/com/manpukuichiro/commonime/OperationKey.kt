@@ -180,22 +180,29 @@ class OperationKey(
                 canvas.drawRoundRect(rect, r, r, paint)
             }
         } else {
+            val isPaperFace = character || whiteBackground || symbol == "゛゜"
             val fill = when {
                 accent && isPressed -> palette.accentPressed
                 accent -> palette.accent
                 isPressed -> palette.pressed
                 shiftActive -> palette.operationActive
                 language -> palette.languageSurface
-                character || whiteBackground || symbol == "゛゜" -> palette.paper
+                isPaperFace -> palette.paper
                 else -> palette.operation
             }
+            val bevel = when {
+                accent -> palette.accentBevel
+                isPaperFace -> palette.keyBevel
+                else -> palette.operationBevel
+            }
+            val highlight = if (accent) 0x33FFFFFF else palette.keyHighlight
             val border = when {
                 accent -> 0
                 language -> palette.languageBorder
                 shiftActive -> palette.languageBorder
                 else -> palette.border
             }
-            val borderWidth = if (language || shiftActive) 1.25f * density else 0.75f * density
+            val borderWidth = if (language || shiftActive) 1.25f * density else 0.85f * density
             KeyboardStyle.drawKeyCap(
                 canvas = canvas,
                 rect = rect,
@@ -209,14 +216,15 @@ class OperationKey(
                 shadowColor = palette.keyShadow,
                 borderColor = border,
                 borderWidth = borderWidth,
+                bevelColor = bevel,
+                highlightColor = highlight,
             )
         }
 
-        val pressOffset = if (isPressed && !flat) 0.5f * density else 0f
         paint.style = Paint.Style.FILL
         paint.typeface = Typeface.DEFAULT
         val foreground = when {
-            !isEnabled -> palette.muted
+            !isEnabled -> (palette.muted and 0x00FFFFFF) or (if (palette.isDark) 0x60000000 else 0x58000000)
             accent -> palette.onAccent
             shiftActive -> palette.accentText
             cursorGesture?.active == true -> palette.accentText
@@ -224,7 +232,7 @@ class OperationKey(
         }
         paint.color = foreground
         val cx = width / 2f
-        val cy = height / 2f + pressOffset
+        val cy = KeyboardStyle.keyFaceCenterY(height, density, isPressed, flat)
         val unit = minOf(width / density, height / density, 68f) * density / 2.8f
         val label = if (cursorGesture?.active == true) "↔" else caption
 
