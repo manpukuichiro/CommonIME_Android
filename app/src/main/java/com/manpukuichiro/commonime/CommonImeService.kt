@@ -90,6 +90,7 @@ class CommonImeService : InputMethodService() {
     private var keyboardHeight = KeyboardHeight.NORMAL
     private var oneHandedMode = OneHandedMode.OFF
     private var hapticEnabled = true
+    private var qwertyNumberRow = true
     private var lastResetEpoch = 0L
     // At most one preview runs; keys typed meanwhile collapse into one follow-up.
     private var previewRunning = false
@@ -142,6 +143,12 @@ class CommonImeService : InputMethodService() {
             renderCandidateHeader()
             renderKeys()
             renderState()
+        } else if (key == KeyboardLayoutPrefs.PREF_QWERTY_NUMBER_ROW) {
+            qwertyNumberRow = KeyboardLayoutPrefs.qwertyNumberRow(prefs)
+            if (mode == "ABC" || japaneseQwerty) {
+                renderKeys()
+                renderState()
+            }
         } else if (key == KeyboardLayoutPrefs.PREF_LEARNING_RESET_EPOCH) {
             syncLearningReset()
         } else if (key == "early_corrections") {
@@ -174,6 +181,7 @@ class CommonImeService : InputMethodService() {
         keyboardHeight = KeyboardLayoutPrefs.height(preferences)
         oneHandedMode = KeyboardLayoutPrefs.oneHanded(preferences)
         hapticEnabled = KeyboardLayoutPrefs.hapticEnabled(preferences)
+        qwertyNumberRow = KeyboardLayoutPrefs.qwertyNumberRow(preferences)
         lastResetEpoch = preferences.getLong(KeyboardLayoutPrefs.PREF_LEARNING_RESET_EPOCH, 0L)
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         preloadEngine()
@@ -248,6 +256,7 @@ class CommonImeService : InputMethodService() {
         keyboardHeight = KeyboardLayoutPrefs.height(preferences)
         oneHandedMode = KeyboardLayoutPrefs.oneHanded(preferences)
         hapticEnabled = KeyboardLayoutPrefs.hapticEnabled(preferences)
+        qwertyNumberRow = KeyboardLayoutPrefs.qwertyNumberRow(preferences)
         applyWindowTheme()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -464,6 +473,7 @@ class CommonImeService : InputMethodService() {
         val layoutChanged = nextOneHanded != oneHandedMode || nextHaptic != hapticEnabled
         oneHandedMode = nextOneHanded
         hapticEnabled = nextHaptic
+        qwertyNumberRow = KeyboardLayoutPrefs.qwertyNumberRow(preferences)
         syncLearningReset()
         val next = KeyboardStyle.palette(this)
         if (lastDark != next.isDark) {
@@ -1623,7 +1633,9 @@ class CommonImeService : InputMethodService() {
                 val baseHeight = if (resources.configuration.orientation == 2) 38 else 56
                 layoutParams.height = keyFloatPx(baseHeight * 1.2f)
             }
-            qwertyRow().apply { "1234567890".forEach { ch -> character(ch.toString()) { append(ch.toString()) } } }
+            if (qwertyNumberRow) {
+                qwertyRow().apply { "1234567890".forEach { ch -> character(ch.toString()) { append(ch.toString()) } } }
+            }
             listOf("qwertyuiop", "asdfghjkl-", "zxcvbnm").forEachIndexed { index, letters ->
                 qwertyRow().apply {
                     if (index == 2) shiftKey = operation(shift.symbol, shift.description, 1.4f) { shift.tap(); refreshShift() }

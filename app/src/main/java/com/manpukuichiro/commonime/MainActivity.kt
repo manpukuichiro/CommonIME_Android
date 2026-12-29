@@ -111,6 +111,14 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit().putBoolean("flick_guide", checked).apply()
             })
             addView(cardDivider())
+            addView(buildSwitchRow(
+                title = "QWERTYに数字キー段を表示",
+                subtitle = "QWERTY配列の最上段に 1〜0 の数字キーを表示します（オフにすると画面を広く使えます）",
+                checked = KeyboardLayoutPrefs.qwertyNumberRow(prefs),
+            ) { checked ->
+                prefs.edit().putBoolean(KeyboardLayoutPrefs.PREF_QWERTY_NUMBER_ROW, checked).apply()
+            })
+            addView(cardDivider())
             addView(buildSegmentedRow(
                 title = "キーボードの高さ",
                 subtitle = "キーの高さを好みに合わせて調整します",
