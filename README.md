@@ -42,6 +42,12 @@ Windows版 CommonIME（`CommonIME_Win`）のC++20共通変換コア（`KanaKanji
 - 絵文字データ出典：[docs/emoji-sources.json](docs/emoji-sources.json)（生成スクリプト：`tools/generate_emoji_catalog.py`）
 - サードパーティライセンス・出典：`app/src/main/assets/licenses/`（アプリ内「OSS ライセンス・出典」からも全文閲覧可能）
 
+## ライセンス
+
+- 本リポジトリのソースコードは [Apache License, Version 2.0](LICENSE) の下で公開しています（帰属表示：[NOTICE](NOTICE)）。
+- 同梱の言語モデル（`app/src/main/assets/models/commonime-language-model.bin.z`）は **CC BY-SA 4.0** の下で提供します。
+- その他の同梱辞書・絵文字データ・サードパーティライブラリのライセンスは [app/src/main/assets/licenses/THIRD_PARTY_NOTICES.md](app/src/main/assets/licenses/THIRD_PARTY_NOTICES.md) および同ディレクトリ内の各ライセンス本文を参照してください。
+
 ## ビルドと検証
 
 - 対応OS：Android 11（API 30）以上（compileSdk 36.1 / targetSdk 36 / minSdk 30）

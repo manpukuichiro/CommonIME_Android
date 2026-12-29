@@ -889,10 +889,13 @@ class MainActivity : AppCompatActivity() {
     private fun showLicensesDialog() {
         val sections = listOf(
             null to "licenses/THIRD_PARTY_NOTICES.md",
+            "Apache License, Version 2.0 (APACHE-2.0.txt)" to "licenses/APACHE-2.0.txt",
+            "LLVM Exceptions to the Apache 2.0 License (LLVM-EXCEPTION.txt)" to "licenses/LLVM-EXCEPTION.txt",
             "UniDic (BSD License)" to "licenses/unidic/BSD.txt",
             "Unicode License V3 (UNICODE.txt)" to "licenses/UNICODE.txt",
             "Web NDL Authorities / NDLSH (NOTICE.txt)" to "licenses/ndlsh/NOTICE.txt",
             "Wikidata (NOTICE.txt)" to "licenses/wikidata/NOTICE.txt",
+            "公共データ利用規約第1.0版 出典URL一覧 (pdl10/SOURCES.txt)" to "licenses/pdl10/SOURCES.txt",
         )
         val combined = sections.mapNotNull { (header, path) ->
             val body = runCatching { assets.open(path).bufferedReader().use { it.readText().trim() } }.getOrNull()

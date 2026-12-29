@@ -4,25 +4,40 @@
 
 同梱の第2段小型 Transformer リランカー（`models/commonime-transformer-reranker.bin`）は、国立情報学研究所（NII）LLM-jp チームが公開する `llm-jp/llm-jp-3-1.8b` を学習時の教師モデルとして用い、知識蒸留により生成しています。`llm-jp-3-1.8b` の本体・重みは同梱しません。
 
-Licensed under the Apache License, Version 2.0.
+Licensed under the Apache License, Version 2.0（ライセンス全文：`APACHE-2.0.txt`）.
 https://huggingface.co/llm-jp/llm-jp-3-1.8b
 https://www.apache.org/licenses/LICENSE-2.0
 
 ## AndroidX / Material Components for Android
 
-Android アプリの UI および互換性レイヤーには AndroidX（AppCompat / Core KTX）および Material Components for Android を使用しています。
+Android アプリの UI および互換性レイヤーには AndroidX（AppCompat / Core KTX 等）および Material Components for Android を使用しています。
 
 Copyright (C) The Android Open Source Project
-Licensed under the Apache License, Version 2.0.
+Licensed under the Apache License, Version 2.0（ライセンス全文：`APACHE-2.0.txt`）.
 https://www.apache.org/licenses/LICENSE-2.0
 
-## zlib
+## Kotlin Standard Library / kotlinx.coroutines / JetBrains Annotations
 
-圧縮済み辞書・言語モデル（`.z`）の展開に Android NDK の zlib を使用しています。
+Android アプリの実行ランタイムには Kotlin Standard Library、kotlinx.coroutines、および JetBrains Annotations が含まれます。
 
-Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler
-Licensed under the zlib License.
-https://zlib.net/zlib_license.html
+Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors
+Licensed under the Apache License, Version 2.0（ライセンス全文：`APACHE-2.0.txt`）.
+https://www.apache.org/licenses/LICENSE-2.0
+
+## Guava (ListenableFuture) / Error Prone Annotations
+
+AndroidX および Material Components の推移的依存関係として `com.google.guava:listenablefuture` および `com.google.errorprone:error_prone_annotations` が含まれます。
+
+Copyright (C) The Guava Authors / The Error Prone Authors
+Licensed under the Apache License, Version 2.0（ライセンス全文：`APACHE-2.0.txt`）.
+https://www.apache.org/licenses/LICENSE-2.0
+
+## LLVM libc++ (Android NDK)
+
+C++ ネイティブ変換コアのビルドには Android NDK の LLVM `libc++` を使用しています。
+
+Licensed under the Apache License, Version 2.0 with LLVM Exceptions（ライセンス全文：`APACHE-2.0.txt` / `LLVM-EXCEPTION.txt`）.
+https://llvm.org/LICENSE.txt
 
 ## Unicode Emoji / CLDR
 
@@ -32,18 +47,6 @@ Copyright © 1991-2026 Unicode, Inc. Unicode License V3。
 https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt
 https://github.com/unicode-org/cldr/tree/release-48
 
-## Microsoft Windows classic samples
-
-TSFの登録、キーイベント、Composition edit sessionの実装にあたり、Microsoftの `Windows-classic-samples/Samples/IME` を参照しています。
-
-Copyright (c) Microsoft Corporation
-
-Licensed under the MIT License. The full license is available at:
-
-https://github.com/microsoft/Windows-classic-samples/blob/main/LICENSE
-
-本リポジトリには、参照用に取得したMicrosoftリポジトリ自体は含めません。
-
 ## Unihan（常用漢字の判定）
 
 単漢字候補の並べ替えに使う常用漢字の一覧は、Unicode Character Database の Unihan（Unicode 18.0.0、`Unihan_OtherMappings.txt` の kJoyoKanji）から生成しています。
@@ -52,7 +55,7 @@ https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip
 
 ## UniDic
 
-かな漢字変換辞書は、国立国語研究所の「現代書き言葉UniDic ver.2025.12」から、読み・表記・語コストだけを抽出して生成しています。MeCab本体、接続行列、元のシステム辞書は同梱しません。
+かな漢字変換辞書（`models/commonime-unidic.bin.z`）は、国立国語研究所の「現代書き言葉UniDic ver.2025.12」から、読み・表記・語コストだけを抽出して生成しています。MeCab本体、接続行列、元のシステム辞書は同梱しません。
 
 Copyright (c) 2023 National Institute for Japanese Language and Linguistics
 
@@ -60,13 +63,13 @@ Copyright (c) 2023 National Institute for Japanese Language and Linguistics
 
 ## Wikipedia日本語版（同梱言語モデル）
 
-同梱の言語モデル（`models/commonime-language-model.bin`）は、Wikipedia日本語版の2026-10-01版ダンプの本文から語の出現回数を数え、Tatoeba等の統計と組み合わせて推定しています。Wikipediaの本文はCreative Commons Attribution-ShareAlike 4.0で公開されており、著作者は各記事の履歴に記載されたウィキペディアの執筆者です。この言語モデルも同じ条件（CC BY-SA 4.0）で提供します。
+同梱の言語モデル（`models/commonime-language-model.bin.z`）は、Wikipedia日本語版の2026-10-01版ダンプの本文から語の出現回数を数え、Tatoeba等の統計と組み合わせて推定しています。Wikipediaの本文はCreative Commons Attribution-ShareAlike 4.0で公開されており、著作者は各記事の履歴に記載されたウィキペディアの執筆者です。この言語モデルも同じ条件（CC BY-SA 4.0）で提供します。
 
 https://dumps.wikimedia.org/jawiki/
 
 https://creativecommons.org/licenses/by-sa/4.0/
 
-本文の整形（wikitextの除去・文分割）、評価用の記事と文の除外、UniDicによる語の区切り、出現回数の集計、確率の推定と件数の絞り込みを行いました。元の本文と集計結果は同梱しません。手順はWindows版CommonIMEの `docs/WIKIPEDIA_LANGUAGE_MODEL.md` に記録しています。
+本文の整形（wikitextの除去・文分割）、評価用の記事と文の除外、UniDicによる語の区切り、出現回数の集計、確率の推定と件数の絞り込みを行いました。元の本文と集計結果は同梱しません。
 
 ## Tatoeba
 
@@ -80,7 +83,7 @@ https://creativecommons.org/licenses/by/2.0/fr/
 
 ## デジタル庁・中小企業庁の説明文コーパス
 
-出典：デジタル庁デザインシステム（https://design.digital.go.jp/dads/）および2025年版中小企業白書（中小企業庁）を加工して、同梱言語モデルの統計を作成しています。各文書のURLはWindows版CommonIMEの `tools/supplemental_corpus_sources.json` に記録しています。
+出典：デジタル庁デザインシステム（https://design.digital.go.jp/dads/）および2025年版中小企業白書（中小企業庁）を加工して、同梱言語モデルの統計を作成しています。各文書のURL一覧は [pdl10/SOURCES.txt](pdl10/SOURCES.txt) に記載しています。
 
 公共データ利用規約第1.0版（PDL 1.0）に従って利用しています。
 
@@ -90,7 +93,7 @@ https://www.digital.go.jp/resources/open_data/public_data_license_v1.0
 
 ## 農林水産省・厚生労働省・気象庁の説明文コーパス
 
-出典：農林水産省の食生活に関する解説、厚生労働省の労働条件に関するQ&A、気象庁の気象に関するQ&A（各URLはWindows版CommonIMEの `tools/daily_corpus_sources.json`）を加工して、同梱言語モデルの統計を作成しています。
+出典：農林水産省の食生活に関する解説、厚生労働省の労働条件に関するQ&A、気象庁の気象に関するQ&A（各文書のURL一覧は [pdl10/SOURCES.txt](pdl10/SOURCES.txt) に記載）を加工して、同梱言語モデルの統計を作成しています。
 
 公共データ利用規約第1.0版（PDL 1.0、https://www.digital.go.jp/resources/open_data/public_data_license_v1.0）に従って利用しています。各提供元の利用条件は農林水産省（https://www.maff.go.jp/j/use/link.html）、厚生労働省（https://www.mhlw.go.jp/chosakuken/index.html）、気象庁（https://www.jma.go.jp/jma/kishou/info/coment.html）を参照してください。
 

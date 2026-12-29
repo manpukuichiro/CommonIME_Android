@@ -55,7 +55,5 @@ sources = {
 manifest = {"unicode": "17.0", "cldr": "48", "count": len(entries), "sources": [
     {"file": name, "url": url, "sha256": hashlib.sha256((SOURCE / name).read_bytes()).hexdigest()}
     for name, url in sources.items()]}
-manifest["notoRevision"] = (SOURCE / "noto-revision.txt").read_text().strip()
-manifest["fontSha256"] = hashlib.sha256((destination.parent / "NotoColorEmoji.ttf").read_bytes()).hexdigest()
 (ROOT / "docs/emoji-sources.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 print(f"Generated {len(entries)} entries; Japanese names: {sum(entry[2] != entry[3].split(' | ')[0] for entry in entries)}")

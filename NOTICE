@@ -1,0 +1,21 @@
+Japanese CommonIME Android
+Copyright 2026 Manpuku Ichiro
+
+This software's source code is licensed under the Apache License, Version 2.0
+(see LICENSE).
+
+Bundled third-party data, models, and derived assets are governed by their
+respective licenses and notices under app/src/main/assets/licenses/:
+
+- app/src/main/assets/models/commonime-language-model.bin.z:
+  Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0),
+  derived from Wikipedia Japanese articles and other corpora listed in
+  app/src/main/assets/licenses/THIRD_PARTY_NOTICES.md.
+- app/src/main/assets/models/commonime-unidic.bin.z:
+  Derived from UniDic (3-clause BSD License, app/src/main/assets/licenses/unidic/BSD.txt),
+  Web NDL Authorities / NDLSH (app/src/main/assets/licenses/ndlsh/NOTICE.txt),
+  and Wikidata (CC0 1.0, app/src/main/assets/licenses/wikidata/NOTICE.txt).
+- app/src/main/assets/emoji/catalog.json and tools/emoji-source/*:
+  Unicode License V3 (app/src/main/assets/licenses/UNICODE.txt).
+
+See app/src/main/assets/licenses/THIRD_PARTY_NOTICES.md for full attributions.
