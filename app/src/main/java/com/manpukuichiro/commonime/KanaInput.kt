@@ -63,4 +63,10 @@ object KanaInput {
         return text.dropLast(1) + cycle[(cycle.indexOf(last) + 1) % cycle.length]
     }
     fun deleteLast(text: String): String = if (text.isEmpty()) text else text.substring(0, text.offsetByCodePoints(text.length, -1))
+    fun toHiragana(text: String): String = buildString(text.length) {
+        for (ch in text) append(if (ch in 'ァ'..'ヶ') (ch.code - 0x60).toChar() else ch)
+    }
+    fun toKatakana(text: String): String = buildString(text.length) {
+        for (ch in text) append(if (ch in 'ぁ'..'ゖ') (ch.code + 0x60).toChar() else ch)
+    }
 }

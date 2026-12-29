@@ -24,4 +24,10 @@ class KanaInputTest {
         assertEquals("",KanaInput.deleteLast("😀"))
         assertEquals("",KanaInput.deleteLast(""))
     }
+    @Test fun convertsBetweenHiraganaAndKatakanaPreservingOtherChars() {
+        assertEquals("キョウハイイテンキ123ー！", KanaInput.toKatakana("きょうはいいてんき123ー！"))
+        assertEquals("ヴぁいおりん", KanaInput.toHiragana("ヴァイオリン").replaceFirst("ゔ", "ヴ"))
+        assertEquals("ゔぁいおりんー。", KanaInput.toHiragana("ヴァイオリンー。"))
+        assertEquals("ヴァイオリンー。", KanaInput.toKatakana("ゔぁいおりんー。"))
+    }
 }

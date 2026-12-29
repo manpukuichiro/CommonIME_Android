@@ -299,7 +299,12 @@ class OperationKey(
                 if (measured > room && room > 0) paint.textSize = maxOf(10f * density, paint.textSize * room / measured)
             } else if (character) {
                 paint.textSize = fontSize * density
-                if (fontSize <= 15f) paint.color = palette.muted
+                if (flat) {
+                    paint.typeface = Typeface.DEFAULT_BOLD
+                    paint.color = palette.accentText
+                } else if (fontSize <= 15f) {
+                    paint.color = palette.muted
+                }
             } else if (symbol == "?123" || symbol == "=\\<") {
                 paint.typeface = Typeface.DEFAULT_BOLD
             }

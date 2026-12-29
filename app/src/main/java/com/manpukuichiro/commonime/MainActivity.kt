@@ -1,9 +1,12 @@
 package com.manpukuichiro.commonime
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
@@ -275,6 +278,10 @@ class MainActivity : AppCompatActivity() {
             addView(cardDivider())
             addView(buildActionRow("プライバシーポリシー", "オフライン動作・データ取り扱いの方針") {
                 showPrivacyPolicyDialog()
+            })
+            addView(cardDivider())
+            addView(buildActionRow("ソースコード（GitHub）", REPO_URL) {
+                showRepositoryDialog()
             })
             addView(cardDivider())
             addView(buildActionRow("OSS ライセンス・出典", "オープンソースライブラリ・辞書・言語モデルのライセンス情報") {
@@ -859,6 +866,26 @@ class MainActivity : AppCompatActivity() {
         showTextDialog("プライバシーポリシー", policy)
     }
 
+    private fun showRepositoryDialog() {
+        MaterialAlertDialogBuilder(dialogContext())
+            .setTitle("ソースコード（GitHub）")
+            .setMessage("本アプリのソースコードは以下のGitHubリポジトリで公開しています。\n\n$REPO_URL")
+            .setPositiveButton("ブラウザで開く") { _, _ ->
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL)))
+                }.onFailure {
+                    Toast.makeText(this, "ブラウザを開けませんでした", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNeutralButton("URLをコピー") { _, _ ->
+                getSystemService(ClipboardManager::class.java)
+                    ?.setPrimaryClip(ClipData.newPlainText("Repository URL", REPO_URL))
+                Toast.makeText(this, "リポジトリURLをコピーしました", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("閉じる", null)
+            .show()
+    }
+
     private fun showLicensesDialog() {
         val sections = listOf(
             null to "licenses/THIRD_PARTY_NOTICES.md",
@@ -885,5 +912,6 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val STATE_SCROLL_Y = "scroll_y"
+        const val REPO_URL = "https://github.com/manpukuichiro/CommonIME_Android"
     }
 }

@@ -14,6 +14,9 @@ import android.text.InputType
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -84,6 +87,7 @@ class CommonImeService : InputMethodService() {
     private var status: TextView? = null
     private var keyboardHeader: View? = null
     private var boundaryControls: View? = null
+    private var scriptControls: View? = null
     @Volatile private var emojiPicker: EmojiPickerView? = null
     private var palette: KeyboardPalette = KeyboardStyle.Light
     private var lastDark: Boolean? = null
@@ -387,6 +391,50 @@ class CommonImeService : InputMethodService() {
         )
         boundaryControls = boundaryGroup
         header.addView(boundaryGroup, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, -1))
+        val scriptGroup = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+        }
+        val scriptButtons = LinearLayout(this).apply {
+            orientation = if (rows == 2) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        }
+        val toHira = OperationKey(
+            context = this,
+            symbol = "あ",
+            description = "入力文をすべてひらがなで確定",
+            round = false,
+            action = { commitAsScript(katakana = false) },
+            character = true,
+            fontSize = 15.5f,
+            palette = palette,
+            flat = true,
+            hapticEnabled = hapticEnabled,
+        )
+        val toKata = OperationKey(
+            context = this,
+            symbol = "ア",
+            description = "入力文をすべてカタカナで確定",
+            round = false,
+            action = { commitAsScript(katakana = true) },
+            character = true,
+            fontSize = 15.5f,
+            palette = palette,
+            flat = true,
+            hapticEnabled = hapticEnabled,
+        )
+        listOf(toHira, toKata).forEach {
+            scriptButtons.addView(it, LinearLayout.LayoutParams(dp(38), candidateHeight))
+        }
+        scriptGroup.addView(scriptButtons, LinearLayout.LayoutParams(dp(if (rows == 2) 38 else 76), -1))
+        val scriptSep = View(this).apply { setBackgroundColor(palette.divider) }
+        scriptGroup.addView(
+            scriptSep,
+            LinearLayout.LayoutParams(maxOf(1, (0.75f * resources.displayMetrics.density).toInt()), -1).apply {
+                setMargins(0, dp(8), 0, dp(8))
+            },
+        )
+        scriptControls = scriptGroup
+        header.addView(scriptGroup, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, -1))
         val content = FrameLayout(this)
         status = TextView(this).apply {
             textSize = 13.5f
@@ -1424,6 +1472,23 @@ class CommonImeService : InputMethodService() {
         } else sendDownUpKeyEvents(if (direction < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
     }
 
+    /** Immediately commits the entire composing input in all-hiragana or all-katakana. */
+    private fun commitAsScript(katakana: Boolean) {
+        if (reading.isEmpty() || busy) return
+        val ic = currentInputConnection ?: return
+        val finalized = composition.finalized
+        if (finalized.isEmpty()) return
+        val converted = if (katakana) KanaInput.toKatakana(finalized) else KanaInput.toHiragana(finalized)
+        ic.beginBatchEdit()
+        if (!ic.commitText(converted, 1)) {
+            ic.endBatchEdit()
+            return
+        }
+        reset()
+        ic.endBatchEdit()
+        suggestNext()
+    }
+
     private fun adjustSegmentBoundary(direction: Int) {
         if (reading.isEmpty()) return
         val action = if (direction < 0) NativeEngine.SHORTEN else NativeEngine.LENGTHEN
@@ -1478,7 +1543,22 @@ class CommonImeService : InputMethodService() {
         button.background = KeyboardStyle.candidateChip(resources.displayMetrics.density, palette, selected)
     }
 
-    private fun candidateButton(label: String, selected: Boolean, action: () -> Unit): Button = Button(this).apply {
+    private fun formatCandidateLabel(candidate: Candidate, showingNext: Boolean): CharSequence {
+        if (showingNext) return candidate.text
+        val full = candidate.label
+        val suffixStart = candidate.text.length
+        if (full.length <= suffixStart || !full.startsWith(candidate.text)) return full
+        val subtleColor = (palette.muted and 0x00FFFFFF) or (if (palette.isDark) 0xA8000000.toInt() else 0x99000000.toInt())
+        return SpannableString(full).apply {
+            setSpan(ForegroundColorSpan(subtleColor), suffixStart, full.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (candidate.flags and NativeEngine.FLAG_PREFIX == 0) {
+                setSpan(RelativeSizeSpan(0.76f), suffixStart, full.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            setSpan(StyleSpan(Typeface.NORMAL), suffixStart, full.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    private fun candidateButton(label: CharSequence, selected: Boolean, action: () -> Unit): Button = Button(this).apply {
         text = label
         textSize = 15.5f
         isAllCaps = false
@@ -1991,7 +2071,10 @@ class CommonImeService : InputMethodService() {
         val showingNext = reading.isEmpty() && nextWords.isNotEmpty()
         candidates?.visibility = if (mode == "あ" && !password && (reading.isNotEmpty() || showingNext)) View.VISIBLE else View.GONE
         status?.visibility = if (reading.isEmpty() && !showingNext) View.VISIBLE else View.GONE
-        boundaryControls?.visibility = if (liveActive && liveEditing && reading.isNotEmpty() && state != null) View.VISIBLE else View.GONE
+        val showBoundary = liveActive && liveEditing && reading.isNotEmpty() && state != null
+        val showScript = mode == "あ" && !password && reading.isNotEmpty() && !showBoundary
+        boundaryControls?.visibility = if (showBoundary) View.VISIBLE else View.GONE
+        scriptControls?.visibility = if (showScript) View.VISIBLE else View.GONE
         undoKey?.isEnabled = if (liveActive) {
             (reading.isEmpty() && lastAutoCommitted != null) || readingHistory.isNotEmpty()
         } else {
@@ -2081,7 +2164,7 @@ class CommonImeService : InputMethodService() {
                 candidate.flags and NativeEngine.FLAG_LEARNED != 0 &&
                 !isExternal &&
                 candidate.flags and NativeEngine.FLAG_PREFIX == 0
-            candidateButton(if (showingNext) candidate.text else candidate.label, index == selected) {
+            candidateButton(formatCandidateLabel(candidate, showingNext), index == selected) {
                 dismissForgetPopup()
                 when {
                     reading.isEmpty() -> commitNextWord(index)
