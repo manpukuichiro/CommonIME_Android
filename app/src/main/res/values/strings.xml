@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Japanese CommonIME</string>
+    <string name="subtype_japanese" translatable="false">日本語フリック / 英語QWERTY</string>
+    <string name="subtype_japanese_qwerty" translatable="false">日本語QWERTY / 英語QWERTY</string>
+</resources>

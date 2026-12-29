@@ -1,0 +1,8 @@
+# R8 keep rules for CommonIME Android
+
+-keepclassmembers class com.manpukuichiro.commonime.NativeEngine {
+    native <methods>;
+}
+-keepclassmembers class com.manpukuichiro.commonime.RomajiInput {
+    native <methods>;
+}

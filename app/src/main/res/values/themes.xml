@@ -1,0 +1,33 @@
+<resources>
+    <style name="Theme.CommonIME.Light" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#1F5D47</item>
+        <item name="colorOnPrimary">#FAFDF9</item>
+        <item name="colorPrimaryContainer">#D0E7D9</item>
+        <item name="colorOnPrimaryContainer">#1A3129</item>
+        <item name="colorSecondary">#52675C</item>
+        <item name="colorSecondaryContainer">#D5E1D7</item>
+        <item name="colorSurface">#F1F5EF</item>
+        <item name="colorOnSurface">#1A3129</item>
+        <item name="android:windowBackground">#F1F5EF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.CommonIME.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#7FD9B3</item>
+        <item name="colorOnPrimary">#0E281D</item>
+        <item name="colorPrimaryContainer">#204335</item>
+        <item name="colorOnPrimaryContainer">#E8EFEA</item>
+        <item name="colorSecondary">#93A59C</item>
+        <item name="colorSecondaryContainer">#202824</item>
+        <item name="colorSurface">#0F1412</item>
+        <item name="colorOnSurface">#E8EFEA</item>
+        <item name="android:windowBackground">#0F1412</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.CommonIME" parent="Theme.CommonIME.Light" />
+</resources>

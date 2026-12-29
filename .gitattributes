@@ -1,0 +1,8 @@
+* text=auto
+gradlew text eol=lf
+*.bat text eol=crlf
+# Preserve the exact upstream bytes used by the provenance hashes.
+tools/emoji-source/* -text
+*.bin -text
+*.ttf -text
+*.jar -text
