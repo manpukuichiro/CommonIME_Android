@@ -1606,10 +1606,6 @@ class CommonImeService : InputMethodService() {
             palette = palette,
             hapticEnabled = hapticEnabled,
         )
-        key.setOnLongClickListener {
-            showInputMethodPicker()
-            true
-        }
         addView(key, LinearLayout.LayoutParams(0, -1, weight))
     }
 

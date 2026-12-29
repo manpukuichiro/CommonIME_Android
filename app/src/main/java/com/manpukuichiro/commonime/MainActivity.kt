@@ -270,7 +270,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(card {
             addView(buildTipRow("あ・い・う・え・お", "フリックは中央・左・上・右・下で入力。QWERTYは nihongo → にほんご のようにローマ字入力します。"))
             addView(cardDivider())
-            addView(buildTipRow("あa / ぁA", "左下のキーで日英を切り替え、左下キーまたはスペースキーの長押しでキーボード一覧を開きます。歯車アイコンから設定、「?123」で数字・記号を開けます。"))
+            addView(buildTipRow("あa / ぁA", "左下のキーで日英を切り替え、スペースキーの長押しでキーボード一覧を開きます。歯車アイコンから設定、「?123」で数字・記号を開けます。"))
             addView(cardDivider())
             addView(buildTipRow("変換・確定", "候補をタップすると確定。「変換」で候補選択、変換中の削除は元の読みに戻します。学習した候補は長押しで削除でき、「きょう」「いま」などで日付・時刻も入力できます。"))
             addView(cardDivider())
