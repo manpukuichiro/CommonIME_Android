@@ -362,8 +362,8 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         titleRow.addView(TextView(this).apply {
-            text = "日本語共通入力"
-            textSize = 23f
+            text = "日本語共通ライブ入力"
+            textSize = 20.5f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(palette.ink)
         })
