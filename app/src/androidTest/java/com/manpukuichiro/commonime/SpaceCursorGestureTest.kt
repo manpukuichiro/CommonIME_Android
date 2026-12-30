@@ -30,7 +30,7 @@ class SpaceCursorGestureTest {
         try {
             instrumentation.runOnMainSync {
                 key = OperationKey(activity, "English", "スペース", false, { taps.incrementAndGet() })
-                key.enableCursorSwipe { movement.addAndGet(it) }
+                key.enableCursorSwipe(move = { movement.addAndGet(it) })
                 parent = LinearLayout(activity).apply { addView(key, LinearLayout.LayoutParams(300, 150)) }
                 activity.setContentView(parent)
             }

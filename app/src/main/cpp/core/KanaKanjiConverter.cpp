@@ -1951,6 +1951,111 @@ void Prune(std::vector<Path>& paths, std::size_t beam_width, bool final_position
 // Android next-word suggestions: cost per suggested token, about one
 // frequent token's language-model gain, so longer phrases need extra evidence.
 constexpr std::int64_t kNextWordTokenCost = 5000;
+constexpr std::int64_t kNextWordMaxFirstStepScore = -3750;
+constexpr std::int64_t kNextWordMaxNextStepScore = -3400;
+constexpr std::int64_t kNextWordMaxFinalScore = 950;
+constexpr std::int64_t kNextWordMaxScoreGap = 1150;
+constexpr std::size_t kNextWordMaxScan = 1024;
+
+[[nodiscard]] bool IsKanjiChar(wchar_t ch) noexcept {
+    return (ch >= L'一' && ch <= L'鿿') || ch == L'々';
+}
+
+[[nodiscard]] bool IsKatakanaChar(wchar_t ch) noexcept {
+    return ch >= L'ァ' && ch <= L'ヺ';
+}
+
+// True when committed_text already ends with a sentence-final expression or
+// closing symbol/emoji, where next-word suggestions are mostly noise.
+[[nodiscard]] bool EndsWithSentenceEnding(std::wstring_view text) noexcept {
+    if (text.empty()) return true;
+    const wchar_t last = text.back();
+    const auto cp = static_cast<std::uint32_t>(last);
+    if (cp >= 0x1F000U || (cp >= 0x2600U && cp <= 0x27BFU) || cp == 0xFE0FU) {
+        return true;
+    }
+    constexpr std::wstring_view closing_symbols = L"」』）)】》”’…‥〜～♪☆★";
+    if (closing_symbols.find(last) != std::wstring_view::npos) {
+        return true;
+    }
+
+    static constexpr std::wstring_view kPoliteEndings[] = {
+        L"です", L"ます", L"でした", L"ました", L"ません", L"ましょう",
+        L"ください", L"下さい", L"くださいませ", L"なさい", L"ませ",
+        L"ございます", L"ございました", L"いたします", L"いたしました", L"致します", L"致しました",
+    };
+    for (const std::wstring_view ending : kPoliteEndings) {
+        if (text.ends_with(ending)) return true;
+    }
+
+    static constexpr std::wstring_view kPoliteStems[] = {
+        L"です", L"ます", L"でした", L"ました", L"ません", L"ましょう", L"ください", L"下さい",
+    };
+    static constexpr std::wstring_view kFinalParticles[] = {
+        L"よね", L"よな", L"かな", L"かも", L"ね", L"よ", L"か", L"わ", L"な", L"の", L"ぞ", L"ぜ",
+    };
+    for (const std::wstring_view particle : kFinalParticles) {
+        if (text.size() > particle.size() && text.ends_with(particle)) {
+            const std::wstring_view stem = text.substr(0, text.size() - particle.size());
+            for (const std::wstring_view polite : kPoliteStems) {
+                if (stem.ends_with(polite)) return true;
+            }
+        }
+    }
+
+    static constexpr std::wstring_view kStandaloneClosings[] = {
+        L"こんにちは", L"こんばんは", L"さようなら", L"さよなら", L"ただいま", L"おやすみ", L"バイバイ",
+    };
+    for (const std::wstring_view closing : kStandaloneClosings) {
+        if (text.ends_with(closing)) return true;
+    }
+
+    static constexpr std::wstring_view kCasualEndings[] = {
+        L"だよね", L"だよな", L"だね", L"だよ", L"だな", L"だわ", L"だぞ", L"だぜ", L"だか",
+        L"よね", L"よな", L"かな", L"かも",
+        L"たかな", L"たかも", L"たね", L"たよ", L"たか",
+        L"ないかな", L"ないかも", L"ないね", L"ないよ", L"ないか",
+        L"ているね", L"ているよ", L"てるね", L"てるよ", L"てね", L"てよ",
+        L"ちゃうね", L"ちゃうよ",
+        L"んだよ", L"んだね", L"んだ", L"のか", L"のね", L"のよ", L"んね",
+        L"でしょう", L"でしょ", L"だろう", L"だろ", L"じゃん", L"っけ", L"ってば",
+        L"かった",
+    };
+    for (const std::wstring_view ending : kCasualEndings) {
+        if (text.size() >= ending.size() + 1 && text.ends_with(ending)) return true;
+    }
+
+    if (text.size() >= 3) {
+        if ((text.ends_with(L"した") && text != L"あした") ||
+            text.ends_with(L"った") || text.ends_with(L"んだ")) {
+            return true;
+        }
+        static constexpr std::wstring_view kKanjiPastEndings[] = {
+            L"べた", L"いた", L"えた", L"きた", L"みた", L"れた", L"せた",
+            L"げた", L"けた", L"めた", L"てた", L"でた", L"ねた",
+        };
+        const wchar_t before_two = text[text.size() - 3];
+        if (IsKanjiChar(before_two)) {
+            for (const std::wstring_view ending : kKanjiPastEndings) {
+                if (text.ends_with(ending)) return true;
+            }
+        }
+        if (last == L'だ') {
+            const wchar_t prev = text[text.size() - 2];
+            if (IsKanjiChar(prev) || IsKatakanaChar(prev) || prev == L'ん') {
+                return true;
+            }
+        }
+    }
+
+    if (text.size() >= 2) {
+        constexpr std::wstring_view single_final_particles = L"よねわぞぜ";
+        if (single_final_particles.find(last) != std::wstring_view::npos) {
+            return true;
+        }
+    }
+    return false;
+}
 
 // A suggestion may end with a noun (kanji, katakana, Latin), a plain form
 // (う-row kana: ます, する, 言う) or a closing function word, but not with a
@@ -1969,7 +2074,7 @@ constexpr std::int64_t kNextWordTokenCost = 5000;
     static constexpr std::wstring_view closers[] = {
         L"た", L"だ", L"ね", L"よ", L"か", L"な", L"の", L"ん", L"たい", L"ない", L"て", L"で",
         L"に", L"を", L"は", L"が", L"と", L"も", L"へ", L"から", L"まで", L"より", L"けど",
-        L"けれど", L"たら", L"なら", L"ば", L"わ", L"ぞ", L"さ", L"や", L"ので", L"のに", L"ため",
+        L"けれど", L"たら", L"なら", L"ば", L"わ", L"ぞ", L"や", L"ので", L"のに", L"ため",
         L"です"};
     return std::ranges::find(closers, last_token) != std::end(closers);
 }
@@ -4236,16 +4341,20 @@ std::vector<ConversionCandidate> KanaKanjiConverter::PredictNext(
     const auto boundary = context.find_last_of(L"、。，．,.！？!?「」『』（）()\r\n");
     if (boundary != std::wstring_view::npos) context.remove_prefix(boundary + 1);
     if (context.size() > 12) context.remove_prefix(context.size() - 12);
-    if (context.empty()) return {};
+    if (context.empty() || EndsWithSentenceEnding(context)) return {};
     // A separate key space from reading-based continuations.
     const std::wstring cache_key = L"\x1e" + std::wstring(context);
     std::vector<ConversionCandidate> results;
+    bool cache_hit = false;
     {
         const std::scoped_lock lock(cache_mutex_);
         const auto cached = continuation_cache_.find(cache_key);
-        if (cached != continuation_cache_.end()) results = cached->second;
+        if (cached != continuation_cache_.end()) {
+            results = cached->second;
+            cache_hit = true;
+        }
     }
-    if (results.empty()) {
+    if (!cache_hit) {
         results = ContinueText(context, true);
         for (auto& candidate : results) candidate.text.erase(0, context.size());
         std::erase_if(results, [](const ConversionCandidate& candidate) { return candidate.text.empty(); });
@@ -4273,12 +4382,14 @@ std::vector<ConversionCandidate> KanaKanjiConverter::ContinueText(
         std::wstring current;
         std::int64_t score = 0;
     };
-    const auto continuations = [this](
+    const auto continuations = [this, clause_end](
                                    std::string_view prefix,
                                    std::uint32_t first,
                                    std::uint32_t count,
-                                   std::size_t maximum) {
-        std::vector<std::pair<std::wstring, std::int16_t>> result;
+                                   std::size_t maximum,
+                                   std::wstring_view prev_two = {},
+                                   std::wstring_view prev = {}) {
+        std::vector<std::pair<std::wstring, std::int64_t>> result;
         const std::size_t record_header =
             (language_model_version_ == kBackoffLanguageModelVersion &&
              first < unigram_count_ + bigram_count_)
@@ -4309,8 +4420,10 @@ std::vector<ConversionCandidate> KanaKanjiConverter::ContinueText(
                 upper = middle;
             }
         }
+        const std::size_t scan_limit = clause_end ? kNextWordMaxScan : maximum;
+        std::size_t scanned = 0;
         for (std::uint32_t index = lower;
-             index < count && result.size() < maximum;
+             index < count && (clause_end ? scanned < scan_limit : result.size() < maximum);
              ++index) {
             std::uint32_t offset = 0;
             std::uint16_t key_size = 0;
@@ -4332,6 +4445,7 @@ std::vector<ConversionCandidate> KanaKanjiConverter::ContinueText(
             if (!stored.starts_with(prefix)) {
                 break;
             }
+            ++scanned;
             const std::string_view tail = stored.substr(prefix.size());
             std::wstring next = FromUtf8(tail.data(), tail.size());
             const bool numeric = !next.empty() &&
@@ -4340,13 +4454,19 @@ std::vector<ConversionCandidate> KanaKanjiConverter::ContinueText(
                 });
             if (!next.empty() && !numeric && next.size() <= 16 &&
                 !IsClauseBoundary(next.front())) {
-                result.emplace_back(std::move(next), adjustment);
+                const std::int64_t score = clause_end
+                    ? LanguageModelAdjustment(prev_two, prev, next)
+                    : static_cast<std::int64_t>(adjustment);
+                result.emplace_back(std::move(next), score);
             }
         }
         std::ranges::sort(result, [](const auto& left, const auto& right) {
             return left.second != right.second ? left.second < right.second
                                                : left.first < right.first;
         });
+        if (result.size() > maximum) {
+            result.resize(maximum);
+        }
         return result;
     };
 
@@ -4386,17 +4506,22 @@ std::vector<ConversionCandidate> KanaKanjiConverter::ContinueText(
             prefix.push_back('\x1f');
             prefix.append(ToUtf8(second));
             prefix.push_back('\x1f');
-            for (auto& [next, adjustment] : continuations(
+            for (auto& [next, step_score] : continuations(
                      prefix,
                      unigram_count_ + bigram_count_,
                      trigram_count_,
-                     8)) {
-                (void)adjustment;
+                     8,
+                     first,
+                     second)) {
+                const std::int64_t score = clause_end
+                    ? step_score
+                    : LanguageModelAdjustment(first, second, next);
+                if (clause_end && score > kNextWordMaxFirstStepScore) continue;
                 frontier.push_back(
                     {next,
                      std::wstring(second),
                      next,
-                     LanguageModelAdjustment(first, second, next)});
+                     score});
             }
         }
     }
@@ -4406,14 +4531,17 @@ std::vector<ConversionCandidate> KanaKanjiConverter::ContinueText(
             std::wstring_view(converted_context).substr(start);
         std::string prefix = ToUtf8(previous);
         prefix.push_back('\x1f');
-        for (auto& [next, adjustment] :
-             continuations(prefix, unigram_count_, bigram_count_, 8)) {
-            (void)adjustment;
+        for (auto& [next, step_score] :
+             continuations(prefix, unigram_count_, bigram_count_, 8, {}, previous)) {
+            const std::int64_t score = clause_end
+                ? step_score
+                : LanguageModelAdjustment({}, previous, next);
+            if (clause_end && score > kNextWordMaxFirstStepScore) continue;
             frontier.push_back(
                 {next,
                  std::wstring(previous),
                  next,
-                 LanguageModelAdjustment({}, previous, next)});
+                 score});
         }
     }
 
@@ -4430,10 +4558,14 @@ std::vector<ConversionCandidate> KanaKanjiConverter::ContinueText(
         for (const ContinuationState& state : frontier) {
             // Committed-text suggestions must end where a word can end (ございます,
             // not ござい or 言いたかっ), and each extra token must earn its place.
-            if (!clause_end || EndsCompleteSuggestion(state.current, state.suffix)) {
+            const std::int64_t final_score =
+                state.score + (clause_end ? kNextWordTokenCost * (depth + 1) : 0);
+            if (!clause_end ||
+                (EndsCompleteSuggestion(state.current, state.suffix) &&
+                 final_score <= kNextWordMaxFinalScore)) {
                 results.push_back({
                     converted_context + state.suffix,
-                    state.score + (clause_end ? kNextWordTokenCost * (depth + 1) : 0),
+                    final_score,
                     {},
                     0,
                     kCandidateUiPrediction});
@@ -4445,18 +4577,22 @@ std::vector<ConversionCandidate> KanaKanjiConverter::ContinueText(
             prefix.push_back('\x1f');
             prefix.append(ToUtf8(state.current));
             prefix.push_back('\x1f');
-            for (auto& [next, adjustment] : continuations(
+            for (auto& [next, step_score] : continuations(
                      prefix,
                      unigram_count_ + bigram_count_,
                      trigram_count_,
-                     4)) {
-                (void)adjustment;
+                     4,
+                     state.previous,
+                     state.current)) {
+                const std::int64_t delta = clause_end
+                    ? step_score
+                    : LanguageModelAdjustment(state.previous, state.current, next);
+                if (clause_end && delta > kNextWordMaxNextStepScore) continue;
                 next_frontier.push_back(
                     {state.suffix + next,
                      state.current,
                      next,
-                     state.score + LanguageModelAdjustment(
-                                       state.previous, state.current, next)});
+                     state.score + delta});
             }
         }
         frontier = std::move(next_frontier);
@@ -4471,6 +4607,12 @@ std::vector<ConversionCandidate> KanaKanjiConverter::ContinueText(
     std::erase_if(results, [&seen](const ConversionCandidate& candidate) {
         return !seen.insert(candidate.text).second;
     });
+    if (clause_end && !results.empty()) {
+        const std::int64_t cutoff = results.front().score + kNextWordMaxScoreGap;
+        std::erase_if(results, [cutoff](const ConversionCandidate& candidate) {
+            return candidate.score > cutoff;
+        });
+    }
     if (results.size() > kMaximumCandidates) {
         results.resize(kMaximumCandidates);
     }

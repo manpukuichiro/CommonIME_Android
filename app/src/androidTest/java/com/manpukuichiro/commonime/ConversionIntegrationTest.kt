@@ -331,6 +331,21 @@ class ConversionIntegrationTest {
             assertTrue(next("ありがとう。").isEmpty())
             assertTrue(next("").isEmpty())
             assertTrue(next("ありがとう ").isEmpty())
+            // Sentence-ending expressions (polite, casual, past, symbols, emoji) also suggest nothing.
+            for (finished in listOf(
+                "ありがとうございました", "ありがとうございます", "よろしくお願いします",
+                "お疲れ様でした", "確認しました", "大丈夫です", "いいですね", "行くよ",
+                "そうだね", "分かりました", "食べました", "こんにちは", "確認した",
+                "ありがとう…", "ありがとう😊",
+            )) {
+                val words = next(finished)
+                assertTrue("Expected no next-word after '$finished', got $words", words.isEmpty())
+            }
+            // High-confidence phrases stay clean without low-confidence noise.
+            val thanks = next("ありがとう").map { it.text }
+            assertFalse("Unexpected noise after ありがとう: $thanks", "セール" in thanks || "浜村" in thanks)
+            val apology = next("申し訳").map { it.text }
+            assertTrue("Expected ありません/ございません after 申し訳: $apology", apology.any { it.startsWith("ありません") })
             // A later reading never reuses next-word suggestions as its preview.
             val preview = engine.run(NativeEngine.PREVIEW, "ございます")
             val formal = engine.run(NativeEngine.BEGIN, "ございます")
