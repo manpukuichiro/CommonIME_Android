@@ -104,6 +104,7 @@
     <string name="action_delete">削除</string>
     <string name="action_clear">消去</string>
     <string name="user_dict_dialog_title">ユーザー辞書（%1$d 件）</string>
+    <string name="user_dict_format_note">対応形式：TSV（読み[Tab]単語・MS-IME / Google日本語入力可）・Gboard ZIP・JSON（UTF-8 / UTF-16 / Shift_JIS・最大2MB・500件まで）</string>
     <string name="user_dict_empty">まだ単語が登録されていません。\n「単語を追加」から読みと変換先（メールアドレス・名前・定型文など）を登録できます。</string>
     <string name="toast_file_picker_failed">ファイル選択を開けませんでした</string>
     <string name="toast_save_picker_failed">保存先選択を開けませんでした</string>

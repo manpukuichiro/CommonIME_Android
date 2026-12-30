@@ -804,7 +804,13 @@ class MainActivity : AppCompatActivity() {
             },
             LinearLayout.LayoutParams(0, -2, 1f),
         )
-        container.addView(ioRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        container.addView(ioRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        container.addView(TextView(this).apply {
+            text = getString(R.string.user_dict_format_note)
+            textSize = 11.5f
+            setLineSpacing(0f, 1.25f)
+            setTextColor(palette.muted)
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         container.addView(View(this).apply {
             setBackgroundColor(palette.divider)
         }, LinearLayout.LayoutParams(-1, maxOf(1, (0.75f * density).toInt())).apply { bottomMargin = dp(6) })

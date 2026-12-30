@@ -589,21 +589,12 @@ class CommonImeService : InputMethodService() {
         consumedHardwareKeys.clear()
         hardwareTypingActive = false
         reset()
-        val type = attribute.inputType and InputType.TYPE_MASK_CLASS
-        val variation = attribute.inputType and InputType.TYPE_MASK_VARIATION
-        password = (type == InputType.TYPE_CLASS_TEXT && variation in listOf(
-            InputType.TYPE_TEXT_VARIATION_PASSWORD,
-            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
-        )) || (type == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        password = InputModePolicy.isPassword(attribute.inputType)
         privateMode = password || attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 || !preferences.getBoolean("learning", true)
-        mode = when {
-            type == InputType.TYPE_CLASS_NUMBER || type == InputType.TYPE_CLASS_PHONE || type == InputType.TYPE_CLASS_DATETIME -> "123"
-            password || variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || variation == InputType.TYPE_TEXT_VARIATION_URI -> "ABC"
-            else -> preferences.getString("mode", "あ") ?: "あ"
-        }
+        val savedMode = preferences.getString("mode", "あ") ?: "あ"
+        mode = InputModePolicy.initialMode(attribute.inputType, savedMode)
         languageMode = if (mode == "あ" || mode == "ABC") mode
-        else if (password) "ABC" else preferences.getString("mode", "あ") ?: "あ"
+        else if (password) "ABC" else savedMode
         shift.reset()
         japaneseLayout = preferences.getString("japanese_layout", "flick") ?: "flick"
         liveConversion = preferences.getBoolean("live_conversion", true)

@@ -21,8 +21,8 @@ android {
         applicationId = "com.manpukuichiro.commonime"
         minSdk = 30
         targetSdk = 36
-        versionCode = 44
-        versionName = "1.43"
+        versionCode = 46
+        versionName = "1.45"
         val includeX86 = providers.gradleProperty("includeX86_64").orNull == "true"
         ndk { abiFilters += if (includeX86) listOf("arm64-v8a", "x86_64") else listOf("arm64-v8a") }
 

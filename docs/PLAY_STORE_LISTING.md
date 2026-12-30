@@ -109,18 +109,13 @@ Android 11（API 30）以降
 
 ---
 
-## 4. リリースノート（v1.43）
+## 4. リリースノート（v1.45）
 
 ```
-日本語共通ライブ入力v1.43を公開しました。
-・完全オフラインの日本語変換（フリック / QWERTY / ライブ変換 / 物理キーボード対応）
-・候補欄左端の「あ」「ア」ボタンによる全文ひらがな／カタカナ即確定に対応
-・ユーザー辞書の単語登録とTSVエクスポート・TSV/Gboard ZIP/MS-IME/JSONインポートに対応
-・キーボード高さ調整、片手モード、QWERTY数字キー段表示、キー振動オン／オフに対応
+日本語共通ライブ入力v1.45を公開しました。
+・ブラウザの検索バー（アドレスバー）に入り直した際に英語モードへ勝手に切り替わってしまう不具合を修正
+・ユーザー辞書画面にインポート対応形式（TSV / Gboard ZIP / JSON）の説明を追加
 ・設定画面からの表示言語切替（自動／日本語／English）に対応
-・文末での不要な次語予測を抑え、定番フレーズのみ高精度に提示するよう改善
-・候補長押しでの学習削除、設定画面からの学習・絵文字履歴リセット、スペース長押しでのキーボード切替に対応
-・Android 11（API 30）以降に対応
 ```
 
 ---
@@ -199,13 +194,10 @@ Running entirely on your smartphone's CPU, these models re-rank candidates gener
 Android 11 (API 30) or later
 ```
 
-### Release notes（v1.43 / 500 chars max）
+### Release notes（v1.45 / 500 chars max）
 ```
-Japanese CommonIME v1.43:
-- 100% offline Japanese conversion (Flick / QWERTY / Live Conversion / Hardware keyboard)
-- Quick full-hiragana/katakana commit buttons in the candidate strip
-- User dictionary with TSV export and TSV / Gboard ZIP / MS-IME / JSON import
-- Keyboard height, one-handed mode, QWERTY number row, and keypress vibration settings
-- English & Japanese UI language support
-- Android 11 (API 30) or later
+Japanese CommonIME v1.45:
+- Fixed an issue where re-entering a browser search/address bar unexpectedly switched the keyboard to English mode
+- Added supported import format hints (TSV / Gboard ZIP / JSON) to the User Dictionary dialog
+- Added English & Japanese UI language switching in settings
 ```

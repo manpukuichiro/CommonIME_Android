@@ -104,6 +104,7 @@
     <string name="action_delete">Delete</string>
     <string name="action_clear">Clear</string>
     <string name="user_dict_dialog_title">User Dictionary (%1$d)</string>
+    <string name="user_dict_format_note">Import formats: TSV (reading[Tab]word, MS-IME / Mozc), Gboard ZIP, JSON (UTF-8 / UTF-16 / Shift_JIS, max 2MB, up to 500 entries)</string>
     <string name="user_dict_empty">No words registered yet.\nTap “Add word” to register readings and words (email addresses, names, phrases, etc.).</string>
     <string name="toast_file_picker_failed">Could not open file picker</string>
     <string name="toast_save_picker_failed">Could not open save location picker</string>
