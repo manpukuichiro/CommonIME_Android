@@ -88,6 +88,10 @@ class CommonImeService : InputMethodService() {
     private var keyboardHeader: View? = null
     private var boundaryControls: View? = null
     private var scriptControls: View? = null
+    private var hwModeBadge: TextView? = null
+    private var hardwareTypingActive = false
+    private var lastCompactBarMode = false
+    private val consumedHardwareKeys = HashSet<Int>()
     @Volatile private var emojiPicker: EmojiPickerView? = null
     private var palette: KeyboardPalette = KeyboardStyle.Light
     private var lastDark: Boolean? = null
@@ -197,15 +201,15 @@ class CommonImeService : InputMethodService() {
         lastResetEpoch = epoch
         nextWords = emptyList()
         nextWordsAnchor = null
-        worker.execute { engine?.run(NativeEngine.CLEAR_LEARNING) }
+        if (!worker.isShutdown) worker.execute { engine?.run(NativeEngine.CLEAR_LEARNING) }
         renderState()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        hardwareTypingActive = false
         refreshTheme(force = false)
-        applyOneHandedLayout()
-        renderCandidateHeader()
+        syncHardwareCompactLayout(force = true)
         renderKeys()
         renderState()
     }
@@ -254,6 +258,51 @@ class CommonImeService : InputMethodService() {
 
     override fun onEvaluateFullscreenMode() = false
 
+    private fun isHardwareKeyboardOnly(): Boolean {
+        val hasHard = resources.configuration.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+        if (!hasHard) return false
+        val showSoft = runCatching {
+            android.provider.Settings.Secure.getInt(contentResolver, "show_ime_with_hard_keyboard", 0) != 0
+        }.getOrDefault(false)
+        return !showSoft
+    }
+
+    private val compactHardwareBar: Boolean
+        get() = isHardwareKeyboardOnly() || hardwareTypingActive
+
+    override fun onEvaluateInputViewShown(): Boolean {
+        val superShown = super.onEvaluateInputViewShown()
+        return superShown || compactHardwareBar
+    }
+
+    private fun syncHardwareCompactLayout(force: Boolean = false) {
+        val compact = compactHardwareBar
+        val changed = force || compact != lastCompactBarMode
+        lastCompactBarMode = compact
+        keys?.visibility = if (compact && mode != "絵文字") View.GONE else View.VISIBLE
+        if (changed) {
+            applyOneHandedLayout()
+            renderCandidateHeader()
+        } else {
+            updateHardwareModeBadge()
+        }
+    }
+
+    private fun updateHardwareModeBadge() {
+        val badge = hwModeBadge ?: return
+        badge.visibility = if (compactHardwareBar && mode != "絵文字") View.VISIBLE else View.GONE
+        val isJp = mode == "あ" && !password
+        badge.text = if (isJp) "あ" else "ABC"
+        badge.setTextColor(if (isJp) palette.accentText else palette.ink)
+        badge.background = KeyboardStyle.rippleRounded(
+            if (isJp) palette.accentContainer else palette.operation,
+            palette.pressed,
+            8f * resources.displayMetrics.density,
+            palette.divider,
+            maxOf(1, (0.75f * resources.displayMetrics.density).toInt()),
+        )
+    }
+
     override fun onCreateInputView(): View {
         palette = KeyboardStyle.palette(this)
         lastDark = palette.isDark
@@ -295,7 +344,7 @@ class CommonImeService : InputMethodService() {
         oneHandGutter?.let { container.removeView(it) }
         oneHandGutter = null
         val landscape = resources.configuration.orientation == 2
-        val active = if (landscape) OneHandedMode.OFF else oneHandedMode
+        val active = if (landscape || compactHardwareBar) OneHandedMode.OFF else oneHandedMode
         if (active == OneHandedMode.OFF) {
             column.layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -363,12 +412,29 @@ class CommonImeService : InputMethodService() {
         val container = keyboardColumn ?: return
         keyboardHeader?.let { container.removeView(it) }
         val landscape = resources.configuration.orientation == 2
-        val rows = preferences.getInt("candidate_rows", 2).coerceIn(1, 2)
+        val compact = compactHardwareBar
+        val rows = if (compact) 1 else preferences.getInt("candidate_rows", 2).coerceIn(1, 2)
         shownCandidates = emptyList()
         shownSelected = -1
-        val header = LinearLayout(this).apply { background = headerBackground() }
+        val header = LinearLayout(this).apply {
+            background = headerBackground()
+            gravity = Gravity.CENTER_VERTICAL
+        }
         keyboardHeader = header
-        val candidateHeight = dp(if (landscape) 36 else 44)
+        val candidateHeight = dp(if (landscape || compact) 40 else 44)
+        val badge = TextView(this).apply {
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            minWidth = dp(40)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            setOnClickListener {
+                changeMode(if (mode == "あ") "ABC" else "あ")
+            }
+        }
+        hwModeBadge = badge
+        header.addView(badge, LinearLayout.LayoutParams(-2, dp(30)).apply { setMargins(dp(6), 0, dp(4), 0) })
+        updateHardwareModeBadge()
         val boundaryGroup = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             visibility = View.GONE
@@ -474,6 +540,10 @@ class CommonImeService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        preloadEngine()
+        syncLearningReset()
+        consumedHardwareKeys.clear()
+        hardwareTypingActive = false
         reset()
         val type = attribute.inputType and InputType.TYPE_MASK_CLASS
         val variation = attribute.inputType and InputType.TYPE_MASK_VARIATION
@@ -532,9 +602,15 @@ class CommonImeService : InputMethodService() {
                 applyOneHandedLayout()
                 renderCandidateHeader()
             }
+            syncHardwareCompactLayout()
             renderKeys()
             renderState()
         }
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        super.onFinishInputView(finishingInput)
+        if (finishingInput) hardwareTypingActive = false
     }
 
     private fun syncKeyboardSubtype() {
@@ -550,8 +626,64 @@ class CommonImeService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        consumedHardwareKeys.clear()
+        hardwareTypingActive = false
         reset()
         super.onFinishInput()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (event.isSystem) return super.onKeyDown(keyCode, event)
+        val selecting = converting || (liveActive && liveEditing)
+        val action = HardwareKeyHandler.resolve(
+            keyCode = keyCode,
+            unicodeChar = event.unicodeChar,
+            ctrl = event.isCtrlPressed,
+            alt = event.isAltPressed,
+            meta = event.isMetaPressed,
+            shift = event.isShiftPressed,
+            japaneseMode = mode == "あ",
+            password = password,
+            hasComposing = reading.isNotEmpty(),
+            selectingCandidate = selecting,
+        )
+        if (action == HardwareKeyAction.PassThrough) {
+            return super.onKeyDown(keyCode, event)
+        }
+        consumedHardwareKeys.add(keyCode)
+        if (!isInputViewShown) {
+            hardwareTypingActive = true
+            syncHardwareCompactLayout()
+            requestShowSelf(0)
+        }
+        when (action) {
+            HardwareKeyAction.ToggleLanguage -> changeMode(if (mode == "あ") "ABC" else "あ")
+            HardwareKeyAction.SwitchToJapanese -> if (mode != "あ") changeMode("あ")
+            HardwareKeyAction.SwitchToEnglish -> if (mode != "ABC") changeMode("ABC")
+            is HardwareKeyAction.InputText -> append(action.text, forceRomaji = true)
+            HardwareKeyAction.CommitFullWidthSpace -> spaceOrConvert()
+            HardwareKeyAction.CommitHalfWidthSpace -> {
+                lastAutoCommitted = null
+                clearNextWords()
+                currentInputConnection?.commitText(" ", 1)
+            }
+            is HardwareKeyAction.StepCandidate -> stepCandidate(action.direction)
+            is HardwareKeyAction.SelectCandidate -> selectDisplayedCandidate(action.index)
+            HardwareKeyAction.Commit -> enter()
+            HardwareKeyAction.Backspace -> delete()
+            HardwareKeyAction.Cancel -> cancelComposition()
+            is HardwareKeyAction.MoveSegment -> moveCursor(action.direction)
+            is HardwareKeyAction.ResizeSegment -> adjustSegmentBoundary(action.direction)
+            HardwareKeyAction.CommitHiragana -> commitAsScript(katakana = false)
+            HardwareKeyAction.CommitKatakana -> commitAsScript(katakana = true)
+            HardwareKeyAction.PassThrough -> return false
+        }
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (consumedHardwareKeys.remove(keyCode)) return true
+        return super.onKeyUp(keyCode, event)
     }
 
     override fun onDestroy() {
@@ -559,9 +691,11 @@ class CommonImeService : InputMethodService() {
         preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
         generation++
         main.removeCallbacksAndMessages(null)
-        worker.execute { engine?.close(); engine = null }
-        worker.shutdown()
         super.onDestroy()
+        if (!worker.isShutdown) {
+            worker.execute { engine?.close(); engine = null }
+            worker.shutdown()
+        }
     }
 
     override fun onUpdateSelection(
@@ -661,7 +795,7 @@ class CommonImeService : InputMethodService() {
         joinedPart = null
         nextWords = emptyList()
         nextWordsAnchor = null
-        worker.execute { engine?.run(NativeEngine.CLEAR) }
+        if (!worker.isShutdown) worker.execute { engine?.run(NativeEngine.CLEAR) }
         renderState()
     }
 
@@ -683,7 +817,7 @@ class CommonImeService : InputMethodService() {
         if (shift.consume()) refreshShift()
     }
 
-    private fun append(text: String) {
+    private fun append(text: String, forceRomaji: Boolean = false) {
         consumeShift()
         lastAutoCommitted = null
         val ic = currentInputConnection ?: return
@@ -692,6 +826,7 @@ class CommonImeService : InputMethodService() {
             ic.commitText(text, 1)
             return
         }
+        val useRomaji = forceRomaji || japaneseQwerty
         if (reading.isEmpty()) preceding = if (privateMode) "" else ic.getTextBeforeCursor(128, 0)?.toString()?.substringAfterLast('\n')?.substringAfterLast('\r').orEmpty()
         // Keep conversion work bounded, committing the existing reading before continuing.
         if (reading.length >= 96) {
@@ -704,12 +839,12 @@ class CommonImeService : InputMethodService() {
                 liveSegmented = false
             }
             rememberReading()
-            composition.append(text, japaneseQwerty)
+            composition.append(text, useRomaji)
             updateLiveReading(forceConvert = false)
             return
         }
         rememberReading()
-        composition.append(text, japaneseQwerty)
+        composition.append(text, useRomaji)
         updateReading()
     }
 
@@ -947,7 +1082,7 @@ class CommonImeService : InputMethodService() {
         val connection = currentInputConnection ?: return
         val context = preceding
         val privacy = privateMode
-        val raw = if (japaneseQwerty) composition.raw else ""
+        val raw = composition.raw
         val useWhole = !liveSegmented && !enterSegmented && !enterWholeSession && afterAction < 0
         val needUpdate = enterSegmented || afterAction < 0 || liveConvertedReading != targetReading || state == null
         val token = ++generation
@@ -1058,7 +1193,7 @@ class CommonImeService : InputMethodService() {
         val remainder = if (reading.startsWith(target)) reading.substring(target.length) else ""
         val privacy = privateMode
         val context = preceding
-        val raw = if (japaneseQwerty) composition.raw else ""
+        val raw = composition.raw
         val joined = joinedPart?.takeIf { remainder.isEmpty() && target == joinedRest }
         ic.beginBatchEdit()
         if (!ic.commitText(candidate.text, 1)) {
@@ -1154,7 +1289,7 @@ class CommonImeService : InputMethodService() {
         val token = ++generation
         val context = preceding
         val privacy = privateMode
-        val raw = if (japaneseQwerty) composition.raw else ""
+        val raw = composition.raw
         val joined = joinedPart?.takeIf { !segmented && finalized == joinedRest }
         worker.execute {
             if (token != generation) return@execute
@@ -1237,7 +1372,7 @@ class CommonImeService : InputMethodService() {
         val token = ++generation
         // Finalize a trailing n for candidates while retaining the typed composition for cancellation.
         val source = composition.target
-        val raw = if (japaneseQwerty) composition.raw else ""
+        val raw = composition.raw
         val context = preceding
         val privacy = privateMode
         val connection = currentInputConnection
@@ -1507,20 +1642,92 @@ class CommonImeService : InputMethodService() {
             lastAutoCommitted = null
             clearNextWords()
             currentInputConnection?.commitText("　", 1)
-        } else if (liveActive) {
+        } else {
+            stepCandidate(1)
+        }
+    }
+
+    private fun stepCandidate(direction: Int) {
+        if (reading.isEmpty()) return
+        if (liveActive) {
             liveEditing = true
             if (!liveSegmented) {
                 liveSegmented = true
-                requestLive(forceFinalized = true, afterAction = NativeEngine.NEXT, enterWholeSession = true)
+                requestLive(forceFinalized = true, afterAction = NativeEngine.NEXT, afterValue = direction, enterWholeSession = true)
             } else {
                 val alreadyConverted = state != null && liveConvertedReading == composition.finalized
                 if (alreadyConverted) {
-                    requestLive(forceFinalized = true, afterAction = NativeEngine.NEXT)
+                    requestLive(forceFinalized = true, afterAction = NativeEngine.NEXT, afterValue = direction)
                 } else {
                     requestLive(forceFinalized = true)
                 }
             }
-        } else request(if (converting) NativeEngine.NEXT else NativeEngine.BEGIN)
+        } else if (converting) {
+            request(NativeEngine.NEXT, value = direction)
+        } else {
+            request(NativeEngine.BEGIN)
+        }
+    }
+
+    private fun cancelComposition() {
+        if (reading.isEmpty()) return
+        if (converting) {
+            converting = false
+            state = null
+            publishComposition(reading, composition.cursor)
+            updateReading()
+            return
+        }
+        currentInputConnection?.setComposingText("", 1)
+        reset()
+    }
+
+    private fun selectDisplayedCandidate(index: Int) {
+        val entry = shownCandidates.getOrNull(index) ?: return
+        val candidate = entry.candidate
+        val isExternal = candidate.flags and (NativeEngine.FLAG_USER_DICT or NativeEngine.FLAG_DYNAMIC) != 0
+        val liveWholePrefix = if (liveActive && !liveSegmented) LiveTrigger.splitCommittedPrefix(reading).first else ""
+        val liveWholeState = if (liveActive && !liveSegmented) {
+            if (livePreviewResult != null && livePreviewReading == liveWholePrefix) livePreviewResult else state
+        } else state
+        val liveWholeReading = if (liveActive && !liveSegmented) {
+            if (livePreviewResult != null && livePreviewReading == liveWholePrefix) livePreviewReading
+            else liveConvertedReading.ifEmpty { liveWholePrefix }
+        } else ""
+        dismissForgetPopup()
+        when {
+            reading.isEmpty() -> commitNextWord(index)
+            liveWholeState == null && !isExternal -> {}
+            isExternal -> commitExternalCandidate(
+                candidate,
+                targetOverride = if (liveActive && !liveSegmented) liveWholeReading else liveConvertedReading,
+            )
+            liveActive && !liveSegmented -> {
+                val committedPrefix = LiveTrigger.splitCommittedPrefix(reading).first
+                val synced = liveWholeState != null && liveWholeReading.isNotEmpty() &&
+                    (liveWholeReading == committedPrefix || liveWholeReading == composition.finalized)
+                if (synced) {
+                    if (candidate.flags and NativeEngine.FLAG_PREFIX != 0) {
+                        commitPrefixLive(candidate)
+                    } else if (entry.nativeIndex >= 0) {
+                        commitLiveCandidate(entry.nativeIndex, candidate, targetOverride = liveWholeReading)
+                    }
+                }
+            }
+            liveActive -> {
+                val committedPrefix = LiveTrigger.splitCommittedPrefix(reading).first
+                val synced = !liveRunning && liveConvertedReading.isNotEmpty() &&
+                    (liveConvertedReading == committedPrefix || liveConvertedReading == composition.finalized)
+                if (synced && entry.nativeIndex >= 0) {
+                    liveEditing = false
+                    val useFinalized = liveConvertedReading == composition.finalized
+                    requestLive(forceFinalized = useFinalized, afterAction = NativeEngine.SELECT, afterValue = entry.nativeIndex)
+                }
+            }
+            converting -> if (entry.nativeIndex >= 0) request(NativeEngine.SELECT, entry.nativeIndex)
+            candidate.flags and NativeEngine.FLAG_PREFIX != 0 -> commitPrefix(candidate)
+            entry.nativeIndex >= 0 -> request(NativeEngine.BEGIN, entry.nativeIndex, true)
+        }
     }
 
     private fun enter() {
@@ -2134,8 +2341,20 @@ class CommonImeService : InputMethodService() {
             if (liveActive && !liveSegmented && list.firstOrNull()?.candidate?.flags?.and(NativeEngine.FLAG_USER_DICT) != 0) 0
             else list.indexOfFirst { it.nativeIndex == rawSelected }
         } else -1
-        val strip = candidates ?: return
+        updateHardwareModeBadge()
+        keys?.visibility = if (compactHardwareBar && mode != "絵文字") View.GONE else View.VISIBLE
+        if (reading.isEmpty() && !showingNext && compactHardwareBar) {
+            status?.text = if (mode == "あ") "日本語入力（ローマ字）" else "英数字入力"
+        }
+
+        val strip = candidates
         val modeConverting = converting || (liveActive && liveSegmented)
+        if (strip == null) {
+            shownCandidates = list
+            shownConverting = modeConverting
+            shownSelected = selected
+            return
+        }
         // Rebuilding on every state change would reset the scroll and waste the frame.
         if (list == shownCandidates && modeConverting == shownConverting && strip.candidateCount == list.size) {
             if (selected != shownSelected) {
@@ -2161,41 +2380,7 @@ class CommonImeService : InputMethodService() {
                 !isExternal &&
                 candidate.flags and NativeEngine.FLAG_PREFIX == 0
             candidateButton(formatCandidateLabel(candidate, showingNext), index == selected) {
-                dismissForgetPopup()
-                when {
-                    reading.isEmpty() -> commitNextWord(index)
-                    // Candidates of the previous reading stay visible until the new ones arrive.
-                    liveWholeState == null && !isExternal -> {}
-                    isExternal -> commitExternalCandidate(
-                        candidate,
-                        targetOverride = if (liveActive && !liveSegmented) liveWholeReading else liveConvertedReading,
-                    )
-                    liveActive && !liveSegmented -> {
-                        val committedPrefix = LiveTrigger.splitCommittedPrefix(reading).first
-                        val synced = liveWholeState != null && liveWholeReading.isNotEmpty() &&
-                            (liveWholeReading == committedPrefix || liveWholeReading == composition.finalized)
-                        if (synced) {
-                            if (candidate.flags and NativeEngine.FLAG_PREFIX != 0) {
-                                commitPrefixLive(candidate)
-                            } else if (entry.nativeIndex >= 0) {
-                                commitLiveCandidate(entry.nativeIndex, candidate, targetOverride = liveWholeReading)
-                            }
-                        }
-                    }
-                    liveActive -> {
-                        val committedPrefix = LiveTrigger.splitCommittedPrefix(reading).first
-                        val synced = !liveRunning && liveConvertedReading.isNotEmpty() &&
-                            (liveConvertedReading == committedPrefix || liveConvertedReading == composition.finalized)
-                        if (synced && entry.nativeIndex >= 0) {
-                            liveEditing = false
-                            val useFinalized = liveConvertedReading == composition.finalized
-                            requestLive(forceFinalized = useFinalized, afterAction = NativeEngine.SELECT, afterValue = entry.nativeIndex)
-                        }
-                    }
-                    converting -> if (entry.nativeIndex >= 0) request(NativeEngine.SELECT, entry.nativeIndex)
-                    candidate.flags and NativeEngine.FLAG_PREFIX != 0 -> commitPrefix(candidate)
-                    entry.nativeIndex >= 0 -> request(NativeEngine.BEGIN, entry.nativeIndex, true)
-                }
+                selectDisplayedCandidate(index)
             }.apply {
                 if (canForget) {
                     setOnLongClickListener { view ->

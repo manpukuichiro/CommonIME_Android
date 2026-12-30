@@ -155,7 +155,7 @@ Java_com_manpukuichiro_commonime_NativeEngine_execute(JNIEnv* env, jobject, jlon
                 e.preview.empty() ? L"" : e.preview.front().text, e.preview, romaji);
             if (value >= 0) e.session.SelectVisibleCandidate(value);
             break;
-        case 2: e.session.SelectCandidate(1); break;
+        case 2: e.session.SelectCandidate(value < 0 ? -1 : 1); break;
         case 3: if (value >= 0) e.session.SelectVisibleCandidate(value); break;
         case 4: e.session.MoveActiveSegment(-1); break;
         case 5: e.session.MoveActiveSegment(1); break;
