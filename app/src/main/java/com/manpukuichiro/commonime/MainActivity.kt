@@ -287,6 +287,10 @@ class MainActivity : AppCompatActivity() {
             addView(cardDivider())
             addView(buildTipRow("絵文字", "顔のキーからカテゴリ選択・検索が使えます。長押しで肌の色を選択。履歴はこの端末だけに保存し、学習オフやパスワード欄では記録しません。"))
             addView(cardDivider())
+            addView(buildActionRow("Google Play でレビューを書く", "使い心地の感想や改善要望をストアからお寄せください") {
+                openPlayStoreListing()
+            })
+            addView(cardDivider())
             addView(buildActionRow("プライバシーポリシー", "オフライン動作・データ取り扱いの方針") {
                 showPrivacyPolicyDialog()
             })
@@ -1017,6 +1021,17 @@ class MainActivity : AppCompatActivity() {
         strokeColor = if (focused) palette.accentText else palette.cardBorder,
         strokeWidthPx = maxOf(1, (if (focused) 1.5f else 1f).times(density).toInt()),
     )
+
+    private fun openPlayStoreListing() {
+        val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName"))
+            .setPackage("com.android.vending")
+        val openedMarket = runCatching { startActivity(marketIntent) }.isSuccess
+        if (openedMarket) return
+        val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName"))
+        runCatching { startActivity(webIntent) }.onFailure {
+            Toast.makeText(this, "Google Play ストアを開けませんでした", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private fun showPrivacyPolicyDialog() {
         val policy = assets.open("PRIVACY_POLICY.txt").bufferedReader().use { it.readText() }
