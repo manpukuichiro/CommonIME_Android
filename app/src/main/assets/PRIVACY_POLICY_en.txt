@@ -1,0 +1,35 @@
+Privacy Policy (Japanese CommonIME)
+
+Japanese CommonIME ("the App") is a completely offline Japanese keyboard (IME) designed with user privacy as its highest priority. This policy explains how data is handled in the App.
+
+1. Data Collection and External Transmission
+- The App does not request any internet permission (such as INTERNET) and operates entirely offline on your device.
+- Text you type, conversion candidates, learning data, emoji history, app settings, device information, and usage statistics are never sent to, collected by, or shared with the developer or any third-party servers.
+- The App does not include any advertising SDKs, analytics SDKs, or tracking tools.
+
+2. Data Stored Only on Your Device
+To improve your typing experience, the App stores the following data solely within its private app storage on your device:
+- Conversion learning data: candidates you have explicitly selected
+- User dictionary: readings and words you have registered
+- Recently used emoji history (up to 64 items)
+- App settings (keyboard layout, color theme, live conversion settings, etc.)
+- Unpacked cache of bundled dictionaries and language models
+
+3. When Learning and History Recording Are Paused
+- In password fields and input fields marked with IME_FLAG_NO_PERSONALIZED_LEARNING, the App automatically stops using and recording conversion learning and emoji history.
+- If you turn off "Learn selected candidates on this device" in settings, conversion learning and emoji history recording/use are likewise disabled.
+- Text immediately before the cursor, referenced for contextual conversion and next-word prediction, is used only temporarily for candidate ranking and is never stored.
+
+4. Backup Exclusion and Data Deletion
+- The App is excluded from Android cloud backup and device-to-device data transfer.
+- You can clear conversion learning data and emoji history at any time from "Clear learning data & emoji history" in the App (you can also long-press an individual learned candidate to remove it).
+- All data, including settings and your user dictionary, can be completely deleted via Android Settings → Apps → Japanese CommonIME → Storage & cache → Clear storage, or by uninstalling the App.
+
+5. Changes to This Policy
+This policy may be updated due to feature additions or legal changes. Any updates will be published within the App and on the public policy page.
+
+6. Contact
+If you have any questions about this policy, please contact:
+manpukuichiro@gmail.com
+
+Effective Date: December 29, 2026

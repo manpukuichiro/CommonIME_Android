@@ -55,11 +55,11 @@ class EmojiPickerView(
     private val queryLetterKeys = mutableListOf<Pair<OperationKey, Char>>()
     private val searchBox = LinearLayout(context)
     private val searchIcon = SearchIconView(context)
-    private val searchLabel = label("検索", 14.5f)
+    private val searchLabel = label(context.getString(R.string.emoji_search), 14.5f)
     private val clearButton = OperationKey(
         context = context,
         symbol = "clear",
-        description = "検索をクリア",
+        description = context.getString(R.string.emoji_clear_search),
         round = false,
         action = { query.clear(); updateQuery() },
         palette = palette,
@@ -68,7 +68,7 @@ class EmojiPickerView(
     )
     private val categoryButtons = LinearLayout(context)
     private val categoryScroll = HorizontalScrollView(context)
-    private val heading = label("絵文字を読み込み中…", 12.5f)
+    private val heading = label(context.getString(R.string.emoji_loading), 12.5f)
     private val grid = GridView(context)
     private val empty = label("", 14f)
     private val queryContainer = LinearLayout(context)
@@ -94,7 +94,7 @@ class EmojiPickerView(
             setPadding(dp(2), dp(2), dp(2), dp(2))
         }
         toolbar.addView(
-            OperationKey(context, "back", "文字入力に戻る", false, back, palette = palette, flat = true, hapticEnabled = hapticEnabled),
+            OperationKey(context, "back", context.getString(R.string.emoji_back_to_keyboard), false, back, palette = palette, flat = true, hapticEnabled = hapticEnabled),
             LayoutParams(dp(44), -1),
         )
 
@@ -103,13 +103,13 @@ class EmojiPickerView(
             gravity = Gravity.CENTER_VERTICAL
             isClickable = true
             isFocusable = true
-            contentDescription = "絵文字を検索"
+            contentDescription = context.getString(R.string.emoji_search_prompt)
             setPadding(dp(10), 0, dp(2), 0)
             setOnClickListener { setSearching(!searching) }
         }
         searchBox.addView(searchIcon, LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
         searchLabel.apply {
-            contentDescription = "絵文字を検索"
+            contentDescription = context.getString(R.string.emoji_search_prompt)
             gravity = Gravity.CENTER_VERTICAL
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.END
@@ -124,7 +124,7 @@ class EmojiPickerView(
             LayoutParams(0, -1, 1f).apply { setMargins(dp(4), dp(3), dp(4), dp(3)) },
         )
 
-        val settings = OperationKey(context, "settings", "設定を開く", false, openSettings, palette = palette, flat = true, hapticEnabled = hapticEnabled)
+        val settings = OperationKey(context, "settings", context.getString(R.string.cd_open_settings), false, openSettings, palette = palette, flat = true, hapticEnabled = hapticEnabled)
         toolbar.addView(settings, LayoutParams(dp(44), -1))
 
         topSection.addView(toolbar, LayoutParams(-1, dp(if (landscape) 38 else 46)))
@@ -204,23 +204,23 @@ class EmojiPickerView(
                 LayoutParams(0, -1, weight),
             )
         }
-        operation(if (english) "ぁA" else "あa", "日本語と英語を切り替え", 1.3f, round = true, action = toggle)
-        operation("?123", "数字と記号", 1f, action = symbols)
+        operation(if (english) "ぁA" else "あa", context.getString(R.string.cd_toggle_lang), 1.3f, round = true, action = toggle)
+        operation("?123", context.getString(R.string.cd_symbols), 1f, action = symbols)
         val backKey = OperationKey(
             context = context,
             symbol = "back_label",
-            description = "文字入力に戻る",
+            description = context.getString(R.string.emoji_back_to_keyboard),
             round = false,
             action = back,
             whiteBackground = true,
             palette = palette,
             hapticEnabled = hapticEnabled,
         ).apply {
-            caption = if (english) "英語に戻る" else "日本語に戻る"
+            caption = context.getString(if (english) R.string.emoji_back_to_english else R.string.emoji_back_to_japanese)
         }
         footer.addView(backKey, LayoutParams(0, -1, 2.5f))
-        operation("delete", "削除", 1.3f, action = delete)
-        operation("enter", "確定・改行", 1.3f, round = true, action = enter)
+        operation("delete", context.getString(R.string.cd_delete), 1.3f, action = delete)
+        operation("enter", context.getString(R.string.cd_enter_commit_newline), 1.3f, round = true, action = enter)
         footerContainer.addView(footer, LayoutParams(-1, dp(if (landscape) 42 else 52)))
         addView(footerContainer)
     }
@@ -245,7 +245,10 @@ class EmojiPickerView(
         catalog = value
         category = if (history.recent(privateMode).isNotEmpty()) -1 else 0
         categoryButtons.removeAllViews()
-        val categories = listOf("最近使った絵文字" to "◷", "すべて" to "一覧") + value.groups
+        val categories = listOf(
+            context.getString(R.string.emoji_category_recent) to "◷",
+            context.getString(R.string.emoji_category_all) to context.getString(R.string.emoji_category_all_icon),
+        ) + value.groups
         categories.forEachIndexed { index, (name, icon) ->
             categoryButtons.addView(
                 control(icon, name) {
@@ -267,7 +270,7 @@ class EmojiPickerView(
     }
 
     fun showError() {
-        heading.text = "絵文字を読み込めませんでした"
+        heading.text = context.getString(R.string.emoji_load_error)
     }
 
     private fun label(text: String, size: Float) = TextView(context).apply {
@@ -301,8 +304,8 @@ class EmojiPickerView(
             else -> data.primary.filter { it.group == category }
         }
         val title = when (category) {
-            -1 -> "最近使った絵文字"
-            -2 -> "すべての絵文字"
+            -1 -> context.getString(R.string.emoji_category_recent)
+            -2 -> context.getString(R.string.emoji_category_all_title)
             else -> data.groups[category].first
         }
         showItems(items, title)
@@ -325,16 +328,20 @@ class EmojiPickerView(
             }
         }
         searchLabel.setTextColor(palette.muted)
-        searchLabel.text = if (!searching) "絵文字を検索"
-        else if (query.english) "英語で検索"
-        else if (query.useFlick) "フリックで検索"
-        else "ローマ字で検索"
+        searchLabel.text = if (!searching) context.getString(R.string.emoji_search_prompt)
+        else if (query.english) context.getString(R.string.emoji_search_english)
+        else if (query.useFlick) context.getString(R.string.emoji_search_flick)
+        else context.getString(R.string.emoji_search_romaji)
         updateSearchBoxStyle()
     }
 
     private fun showItems(items: List<EmojiEntry>, title: String) {
         heading.text = title
-        empty.text = if (category == -1 && query.raw.isEmpty()) "使った絵文字がここに表示されます" else "絵文字が見つかりません"
+        empty.text = if (category == -1 && query.raw.isEmpty()) {
+            context.getString(R.string.emoji_empty_recent)
+        } else {
+            context.getString(R.string.emoji_empty_none)
+        }
         gridAdapter.items = items
         gridAdapter.notifyDataSetChanged()
         grid.setSelection(0)
@@ -360,11 +367,11 @@ class EmojiPickerView(
         updateSearchBoxStyle()
         val raw = query.raw
         val kana = query.finalized
-        showItems(data.search(listOf(raw, kana)), "検索結果")
+        showItems(data.search(listOf(raw, kana)), context.getString(R.string.emoji_search_results))
         if (query.english) return
         expandQuery(raw, kana) { forms ->
             if (isAttachedToWindow && version == queryVersion) {
-                showItems(data.search(listOf(raw, kana) + forms), "検索結果")
+                showItems(data.search(listOf(raw, kana) + forms), context.getString(R.string.emoji_search_results))
             }
         }
     }
@@ -557,7 +564,11 @@ class EmojiPickerView(
             val item = items[position]
             cell.typeface = catalog?.font
             cell.text = item.text
-            cell.contentDescription = item.name + if ((catalog?.variants(item)?.size ?: 0) > 1) "。長押しで肌の色を選択" else ""
+            cell.contentDescription = if ((catalog?.variants(item)?.size ?: 0) > 1) {
+                context.getString(R.string.cd_emoji_skin_tone, item.name)
+            } else {
+                item.name
+            }
             return cell
         }
     }

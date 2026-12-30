@@ -2,6 +2,7 @@ package com.manpukuichiro.commonime
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -50,6 +51,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(n: Int) = (n * density).toInt()
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         palette = KeyboardStyle.palette(this)
         setTheme(if (palette.isDark) R.style.Theme_CommonIME_Dark else R.style.Theme_CommonIME_Light)
@@ -71,15 +76,15 @@ class MainActivity : AppCompatActivity() {
         root.addView(buildSetupCard(), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
 
         // Appearance Section
-        root.addView(sectionTitle("外観"))
+        root.addView(sectionTitle(getString(R.string.section_appearance)))
         root.addView(card {
             addView(buildSegmentedRow(
-                title = "カラーテーマ",
-                subtitle = "キーボードと設定画面の配色",
+                title = getString(R.string.setting_theme_title),
+                subtitle = getString(R.string.setting_theme_subtitle),
                 options = listOf(
-                    ThemeMode.SYSTEM to "自動",
-                    ThemeMode.LIGHT to "ライト",
-                    ThemeMode.DARK to "ダーク",
+                    ThemeMode.SYSTEM to getString(R.string.theme_system),
+                    ThemeMode.LIGHT to getString(R.string.theme_light),
+                    ThemeMode.DARK to getString(R.string.theme_dark),
                 ),
                 selected = KeyboardStyle.themeMode(this@MainActivity),
             ) { mode ->
@@ -88,17 +93,33 @@ class MainActivity : AppCompatActivity() {
                     recreate()
                 }
             })
+            addView(cardDivider())
+            addView(buildSegmentedRow(
+                title = getString(R.string.setting_language_title),
+                subtitle = getString(R.string.setting_language_subtitle),
+                options = listOf(
+                    AppLanguage.SYSTEM to getString(R.string.language_system),
+                    AppLanguage.JAPANESE to "日本語",
+                    AppLanguage.ENGLISH to "English",
+                ),
+                selected = AppLanguage.current(this@MainActivity),
+            ) { language ->
+                if (AppLanguage.current(this@MainActivity) != language) {
+                    AppLanguage.set(this@MainActivity, language)
+                    recreate()
+                }
+            })
         }, cardParams())
 
         // Keyboard Section
-        root.addView(sectionTitle("キーボード"))
+        root.addView(sectionTitle(getString(R.string.section_keyboard)))
         root.addView(card {
             addView(buildSegmentedRow(
-                title = "日本語キーボード",
-                subtitle = "英語入力は常にQWERTYを使用します",
+                title = getString(R.string.setting_ja_layout_title),
+                subtitle = getString(R.string.setting_ja_layout_subtitle),
                 options = listOf(
-                    "flick" to "フリック",
-                    "qwerty" to "QWERTY",
+                    "flick" to getString(R.string.layout_flick),
+                    "qwerty" to getString(R.string.layout_qwerty),
                 ),
                 selected = prefs.getString("japanese_layout", "flick") ?: "flick",
             ) { layout ->
@@ -107,11 +128,11 @@ class MainActivity : AppCompatActivity() {
             })
             addView(cardDivider())
             addView(buildSegmentedRow(
-                title = "候補の表示行数",
-                subtitle = "入力中の文字を保ったまま切り替わります",
+                title = getString(R.string.setting_candidate_rows_title),
+                subtitle = getString(R.string.setting_candidate_rows_subtitle),
                 options = listOf(
-                    1 to "1行",
-                    2 to "2行",
+                    1 to getString(R.string.candidate_rows_one),
+                    2 to getString(R.string.candidate_rows_two),
                 ),
                 selected = prefs.getInt("candidate_rows", 2).coerceIn(1, 2),
             ) { rows ->
@@ -119,42 +140,42 @@ class MainActivity : AppCompatActivity() {
             })
             addView(cardDivider())
             addView(buildSwitchRow(
-                title = "フリックの十字ガイドを表示",
-                subtitle = "押下中に入力方向のガイドを表示します",
+                title = getString(R.string.setting_flick_guide_title),
+                subtitle = getString(R.string.setting_flick_guide_subtitle),
                 checked = prefs.getBoolean("flick_guide", true),
             ) { checked ->
                 prefs.edit().putBoolean("flick_guide", checked).apply()
             })
             addView(cardDivider())
             addView(buildSwitchRow(
-                title = "QWERTYに数字キー段を表示",
-                subtitle = "QWERTY配列の最上段に 1〜0 の数字キーを表示します（オフにすると画面を広く使えます）",
+                title = getString(R.string.setting_qwerty_number_row_title),
+                subtitle = getString(R.string.setting_qwerty_number_row_subtitle),
                 checked = KeyboardLayoutPrefs.qwertyNumberRow(prefs),
             ) { checked ->
                 prefs.edit().putBoolean(KeyboardLayoutPrefs.PREF_QWERTY_NUMBER_ROW, checked).apply()
             })
             addView(cardDivider())
             addView(buildSegmentedRow(
-                title = "キーボードの高さ",
-                subtitle = "キーの高さを好みに合わせて調整します",
-                options = KeyboardHeight.entries.map { it to it.label },
+                title = getString(R.string.setting_keyboard_height_title),
+                subtitle = getString(R.string.setting_keyboard_height_subtitle),
+                options = KeyboardHeight.entries.map { it to getString(it.labelRes) },
                 selected = KeyboardLayoutPrefs.height(prefs),
             ) { height ->
                 prefs.edit().putString(KeyboardLayoutPrefs.PREF_HEIGHT, height.prefValue).apply()
             })
             addView(cardDivider())
             addView(buildSegmentedRow(
-                title = "片手モード",
-                subtitle = "縦画面でキーボードを片側に寄せます（横のボタンで切替・解除可）",
-                options = OneHandedMode.entries.map { it to it.label },
+                title = getString(R.string.setting_one_handed_title),
+                subtitle = getString(R.string.setting_one_handed_subtitle),
+                options = OneHandedMode.entries.map { it to getString(it.labelRes) },
                 selected = KeyboardLayoutPrefs.oneHanded(prefs),
             ) { mode ->
                 prefs.edit().putString(KeyboardLayoutPrefs.PREF_ONE_HANDED, mode.prefValue).apply()
             })
             addView(cardDivider())
             addView(buildSwitchRow(
-                title = "キー操作時の振動",
-                subtitle = "キーを押したときに軽く振動します（端末のバイブ設定に従います）",
+                title = getString(R.string.setting_haptic_title),
+                subtitle = getString(R.string.setting_haptic_subtitle),
                 checked = KeyboardLayoutPrefs.hapticEnabled(prefs),
             ) { checked ->
                 prefs.edit().putBoolean(KeyboardLayoutPrefs.PREF_HAPTIC, checked).apply()
@@ -162,7 +183,7 @@ class MainActivity : AppCompatActivity() {
         }, cardParams())
 
         // Conversion & Learning Section
-        root.addView(sectionTitle("変換と学習"))
+        root.addView(sectionTitle(getString(R.string.section_conversion)))
         root.addView(card {
             val liveEnabled = prefs.getBoolean("live_conversion", true)
             var liveSpeedRow: View? = null
@@ -181,8 +202,8 @@ class MainActivity : AppCompatActivity() {
                 autoCommitSwitch?.isEnabled = enabled
             }
             addView(buildSwitchRow(
-                title = "ライブ変換を使う",
-                subtitle = "確定するまで全体を1つとして自動変換し、候補欄に全文候補（カタカナや先頭候補を含む）を表示します。候補タップや右下「確定」で確定、左右操作や長押しで文節編集・区切り伸縮に入れます。",
+                title = getString(R.string.setting_live_conversion_title),
+                subtitle = getString(R.string.setting_live_conversion_subtitle),
                 checked = liveEnabled,
             ) { checked ->
                 prefs.edit().putBoolean("live_conversion", checked).apply()
@@ -190,9 +211,9 @@ class MainActivity : AppCompatActivity() {
             })
             addView(cardDivider())
             val (speedRow, speedTabs) = buildSegmentedRowWithTabs(
-                title = "ライブ変換の反応速度",
-                subtitle = "入力してから自動で変換が始まるまでの待ち時間（最速は2文字以上で即時変換）",
-                options = LiveSpeed.entries.map { it to it.label },
+                title = getString(R.string.setting_live_speed_title),
+                subtitle = getString(R.string.setting_live_speed_subtitle),
+                options = LiveSpeed.entries.map { it to getString(it.labelRes) },
                 selected = LiveSpeed.fromPref(prefs.getString(LiveSpeed.PREF_KEY, LiveSpeed.NORMAL.prefValue)),
             ) { speed ->
                 prefs.edit().putString(LiveSpeed.PREF_KEY, speed.prefValue).apply()
@@ -202,8 +223,8 @@ class MainActivity : AppCompatActivity() {
             addView(speedRow)
             addView(cardDivider())
             val (acRow, acSwitch) = buildSwitchRowWithToggle(
-                title = "句点・長文で自動確定",
-                subtitle = "ライブ変換中、句点（。！？）の入力後や長い文になったときに前半を自動で確定します。句点直後は「戻す」で未確定に戻せます。",
+                title = getString(R.string.setting_live_auto_commit_title),
+                subtitle = getString(R.string.setting_live_auto_commit_subtitle),
                 checked = prefs.getBoolean("live_auto_commit", true),
             ) { checked ->
                 prefs.edit().putBoolean("live_auto_commit", checked).apply()
@@ -214,31 +235,31 @@ class MainActivity : AppCompatActivity() {
             addView(acRow)
             addView(cardDivider())
             addView(buildSwitchRow(
-                title = "選んだ候補をこの端末で学習する",
-                subtitle = "辞書・変換・学習は端末の中だけで動きます",
+                title = getString(R.string.setting_learning_title),
+                subtitle = getString(R.string.setting_learning_subtitle),
                 checked = prefs.getBoolean("learning", true),
             ) { checked ->
                 prefs.edit().putBoolean("learning", checked).apply()
             })
             addView(cardDivider())
             addView(buildSwitchRow(
-                title = "打ち間違いの補正候補を上位に表示",
-                subtitle = "オン：フリックの打ち損じ（例：ありがとえ→ありがとう）の補正候補を、入力どおりの先頭候補とカタカナの次に最大2件表示します。入力どおりの読みで自然な語になる場合は上げません。オフ：入力どおりの候補をすべて表示した後に並べます。",
+                title = getString(R.string.setting_early_corrections_title),
+                subtitle = getString(R.string.setting_early_corrections_subtitle),
                 checked = prefs.getBoolean("early_corrections", true),
             ) { checked ->
                 prefs.edit().putBoolean("early_corrections", checked).apply()
             })
             addView(cardDivider())
             addView(buildSwitchRow(
-                title = "確定後に次の語を予測",
-                subtitle = "確定直後に続きそうな語（例：ありがとう→ございます）を候補欄に表示します。直前の文は順位付けにだけ使い、保存しません。パスワード欄・学習禁止の欄では表示しません。",
+                title = getString(R.string.setting_next_word_title),
+                subtitle = getString(R.string.setting_next_word_subtitle),
                 checked = prefs.getBoolean("next_word", true),
             ) { checked ->
                 prefs.edit().putBoolean("next_word", checked).apply()
             })
             addView(cardDivider())
             val (userDictRow, userDictSub) = buildActionRowWithSubtitle(
-                title = "ユーザー辞書（単語登録）",
+                title = getString(R.string.setting_user_dict_title),
                 subtitle = userDictionarySubtitle(),
             ) {
                 showUserDictionaryDialog()
@@ -247,19 +268,19 @@ class MainActivity : AppCompatActivity() {
             addView(userDictRow)
             addView(cardDivider())
             addView(buildActionRow(
-                title = "学習データと絵文字履歴を消去",
-                subtitle = "変換の学習結果と最近使った絵文字のみを削除します（設定・ユーザー辞書は残ります）",
+                title = getString(R.string.setting_clear_learning_title),
+                subtitle = getString(R.string.setting_clear_learning_subtitle),
             ) {
                 showClearLearningDialog(prefs)
             })
         }, cardParams())
 
         // Try Typing Section
-        root.addView(sectionTitle("入力を試す"))
+        root.addView(sectionTitle(getString(R.string.section_try_typing)))
         root.addView(card {
             val field = EditText(this@MainActivity).apply {
                 id = android.R.id.edit
-                hint = "ここをタップして入力を試す"
+                hint = getString(R.string.try_typing_hint)
                 minLines = 3
                 textSize = 16f
                 setTextColor(palette.ink)
@@ -278,29 +299,29 @@ class MainActivity : AppCompatActivity() {
         }, cardParams())
 
         // Guide & About Section
-        root.addView(sectionTitle("操作ガイド・このアプリについて"))
+        root.addView(sectionTitle(getString(R.string.section_guide_about)))
         root.addView(card {
-            addView(buildTipRow("あ・い・う・え・お", "フリックは中央・左・上・右・下で入力。QWERTYは nihongo → にほんご のようにローマ字入力します。"))
+            addView(buildTipRow(getString(R.string.tip_kana_badge), getString(R.string.tip_kana_desc)))
             addView(cardDivider())
-            addView(buildTipRow("あa / ぁA", "左下のキーで日英を切り替え、スペースキーの長押しでキーボード一覧を開きます。歯車アイコンから設定、「?123」で数字・記号を開けます。"))
+            addView(buildTipRow(getString(R.string.tip_switch_badge), getString(R.string.tip_switch_desc)))
             addView(cardDivider())
-            addView(buildTipRow("変換・確定", "候補をタップすると確定。「変換」で候補選択、変換中の削除は元の読みに戻します。学習した候補は長押しで削除でき、「きょう」「いま」などで日付・時刻も入力できます。"))
+            addView(buildTipRow(getString(R.string.tip_convert_badge), getString(R.string.tip_convert_desc)))
             addView(cardDivider())
-            addView(buildTipRow("絵文字", "顔のキーからカテゴリ選択・検索が使えます。長押しで肌の色を選択。履歴はこの端末だけに保存し、学習オフやパスワード欄では記録しません。"))
+            addView(buildTipRow(getString(R.string.tip_emoji_badge), getString(R.string.tip_emoji_desc)))
             addView(cardDivider())
-            addView(buildActionRow("Google Play でレビューを書く", "使い心地の感想や改善要望をストアからお寄せください") {
+            addView(buildActionRow(getString(R.string.about_review_title), getString(R.string.about_review_subtitle)) {
                 openPlayStoreListing()
             })
             addView(cardDivider())
-            addView(buildActionRow("プライバシーポリシー", "オフライン動作・データ取り扱いの方針") {
+            addView(buildActionRow(getString(R.string.about_privacy_title), getString(R.string.about_privacy_subtitle)) {
                 showPrivacyPolicyDialog()
             })
             addView(cardDivider())
-            addView(buildActionRow("ソースコード（GitHub）", REPO_URL) {
+            addView(buildActionRow(getString(R.string.about_github_title), REPO_URL) {
                 showRepositoryDialog()
             })
             addView(cardDivider())
-            addView(buildActionRow("OSS ライセンス・出典", "オープンソースライブラリ・辞書・言語モデルのライセンス情報") {
+            addView(buildActionRow(getString(R.string.about_licenses_title), getString(R.string.about_licenses_subtitle)) {
                 showLicensesDialog()
             })
         }, cardParams(bottom = 8))
@@ -362,8 +383,9 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val primaryTitle = getString(R.string.app_name)
         titleRow.addView(TextView(this).apply {
-            text = "日本語共通ライブ入力"
+            text = primaryTitle
             textSize = 20.5f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(palette.ink)
@@ -380,14 +402,16 @@ class MainActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
         }
         titleColumn.addView(titleRow)
+        if (primaryTitle != "Japanese CommonIME") {
+            titleColumn.addView(TextView(this).apply {
+                text = "Japanese CommonIME"
+                textSize = 13.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(palette.muted)
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(1) })
+        }
         titleColumn.addView(TextView(this).apply {
-            text = "Japanese CommonIME"
-            textSize = 13.5f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(palette.muted)
-        }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(1) })
-        titleColumn.addView(TextView(this).apply {
-            text = "日本語フリック / QWERTY · オフライン変換"
+            text = getString(R.string.header_subtitle)
             textSize = 12f
             setTextColor(palette.muted)
         }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
@@ -421,16 +445,16 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), 0, dp(12), dp(12))
         }
-        enableButton = pillButton("1. ${getString(R.string.app_name)}を有効にする", primary = false) {
+        enableButton = pillButton(getString(R.string.setup_enable_button, getString(R.string.app_name)), primary = false) {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
-        pickerButton = pillButton("2. キーボードを選ぶ", primary = true) {
+        pickerButton = pillButton(getString(R.string.setup_picker_button), primary = true) {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
         }
         actions.addView(enableButton, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(8) })
         actions.addView(pickerButton, LinearLayout.LayoutParams(-1, dp(46)))
         actions.addView(TextView(this@MainActivity).apply {
-            text = "※ 有効化時に OS の注意表示が出ますが、本アプリは通信権限を持たず完全オフラインで動作します。"
+            text = getString(R.string.setup_offline_note)
             textSize = 11.5f
             setLineSpacing(0f, 1.25f)
             setTextColor(palette.muted)
@@ -448,7 +472,7 @@ class MainActivity : AppCompatActivity() {
             statusIcon.text = "✓"
             statusIcon.setTextColor(palette.onAccent)
             statusIcon.background = KeyboardStyle.rounded(palette.accent, 12f * density)
-            statusText.text = "${getString(R.string.app_name)}は有効です"
+            statusText.text = getString(R.string.setup_status_enabled, getString(R.string.app_name))
             statusText.setTextColor(palette.accentText)
             stylePillButton(enableButton, primary = false)
             stylePillButton(pickerButton, primary = true)
@@ -457,7 +481,7 @@ class MainActivity : AppCompatActivity() {
             statusIcon.text = "!"
             statusIcon.setTextColor(palette.tonalWarningInk)
             statusIcon.background = KeyboardStyle.rounded(Color.TRANSPARENT, 12f * density, palette.tonalWarningInk, maxOf(1, (1.5f * density).toInt()))
-            statusText.text = "最初に、次の2つを設定してください"
+            statusText.text = getString(R.string.setup_status_needed)
             statusText.setTextColor(palette.tonalWarningInk)
             stylePillButton(enableButton, primary = true)
             stylePillButton(pickerButton, primary = false)
@@ -717,7 +741,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun userDictionarySubtitle(): String {
         val count = userDictionary.entries().size
-        return "メールアドレスや定型文などを登録（現在 ${count} 件）"
+        return getString(R.string.setting_user_dict_subtitle, count)
     }
 
     private fun dialogContext() = ContextThemeWrapper(
@@ -759,23 +783,23 @@ class MainActivity : AppCompatActivity() {
             if (enabled) setOnClickListener { onClick() }
         }
         ioRow.addView(
-            ioButton("インポート") {
+            ioButton(getString(R.string.action_import)) {
                 dialogRef?.dismiss()
                 runCatching {
                     importDictionaryLauncher.launch(arrayOf("text/*", "application/json", "application/zip", "*/*"))
                 }.onFailure {
-                    Toast.makeText(this, "ファイル選択を開けませんでした", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.toast_file_picker_failed), Toast.LENGTH_SHORT).show()
                 }
             },
             LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(8) },
         )
         ioRow.addView(
-            ioButton("エクスポート", enabled = entries.isNotEmpty()) {
+            ioButton(getString(R.string.action_export), enabled = entries.isNotEmpty()) {
                 dialogRef?.dismiss()
                 runCatching {
                     exportDictionaryLauncher.launch(UserDictionary.DEFAULT_EXPORT_FILENAME)
                 }.onFailure {
-                    Toast.makeText(this, "保存先選択を開けませんでした", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.toast_save_picker_failed), Toast.LENGTH_SHORT).show()
                 }
             },
             LinearLayout.LayoutParams(0, -2, 1f),
@@ -787,7 +811,7 @@ class MainActivity : AppCompatActivity() {
 
         if (entries.isEmpty()) {
             container.addView(TextView(this).apply {
-                text = "まだ単語が登録されていません。\n「単語を追加」から読みと変換先（メールアドレス・名前・定型文など）を登録できます。"
+                text = getString(R.string.user_dict_empty)
                 textSize = 13.5f
                 setLineSpacing(0f, 1.3f)
                 setTextColor(palette.muted)
@@ -828,7 +852,7 @@ class MainActivity : AppCompatActivity() {
                 })
                 itemRow.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
                 itemRow.addView(TextView(this).apply {
-                    text = "編集"
+                    text = getString(R.string.action_edit)
                     textSize = 12.5f
                     setTextColor(palette.accentText)
                     setPadding(dp(8), dp(4), dp(4), dp(4))
@@ -842,17 +866,17 @@ class MainActivity : AppCompatActivity() {
             container.addView(scroll, LinearLayout.LayoutParams(-1, minOf(maxHeight, dp(entries.size * 64 + 12))))
         }
         dialogRef = MaterialAlertDialogBuilder(dialogContext())
-            .setTitle("ユーザー辞書（${entries.size} 件）")
+            .setTitle(getString(R.string.user_dict_dialog_title, entries.size))
             .setView(container)
-            .setPositiveButton("単語を追加") { _, _ -> showEditUserWordDialog(null) }
-            .setNegativeButton("閉じる", null)
+            .setPositiveButton(getString(R.string.action_add_word)) { _, _ -> showEditUserWordDialog(null) }
+            .setNegativeButton(getString(R.string.action_close), null)
             .show()
     }
 
     private fun exportUserDictionaryTo(uri: Uri) {
         val entries = userDictionary.entries()
         if (entries.isEmpty()) {
-            Toast.makeText(this, "エクスポートする単語がありません", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_export_empty), Toast.LENGTH_SHORT).show()
             return
         }
         val tsv = UserDictionary.formatTsv(entries)
@@ -864,8 +888,8 @@ class MainActivity : AppCompatActivity() {
         }.isSuccess
         Toast.makeText(
             this,
-            if (ok) "ユーザー辞書をエクスポートしました（${entries.size} 件）"
-            else "エクスポートに失敗しました",
+            if (ok) getString(R.string.toast_export_success, entries.size)
+            else getString(R.string.toast_export_failed),
             Toast.LENGTH_SHORT,
         ).show()
     }
@@ -886,18 +910,18 @@ class MainActivity : AppCompatActivity() {
                 out.toByteArray()
             }
         }.getOrElse {
-            Toast.makeText(this, "ファイルを読み込めませんでした", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_file_read_failed), Toast.LENGTH_SHORT).show()
             return
         }
         if (bytes == null) {
-            Toast.makeText(this, "ファイルサイズが大きすぎます（最大 2MB）", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_file_too_large), Toast.LENGTH_SHORT).show()
             return
         }
         val parsed = UserDictionary.parseImportBytes(bytes)
         if (parsed.words.isEmpty()) {
             Toast.makeText(
                 this,
-                "取り込める単語が見つかりませんでした（TSV / Gboard ZIP / JSON に対応）",
+                getString(R.string.toast_import_empty),
                 Toast.LENGTH_LONG,
             ).show()
             return
@@ -908,35 +932,35 @@ class MainActivity : AppCompatActivity() {
     private fun showImportConfirmDialog(parsed: UserDictionaryParseResult) {
         val existingCount = userDictionary.entries().size
         val preview = parsed.words.take(3).joinToString("\n") { "・${it.reading} → ${it.surface}" }
-        val more = if (parsed.words.size > 3) "\n…ほか ${parsed.words.size - 3} 件" else ""
-        val skippedNote = if (parsed.skippedInvalid > 0) "\n（読み込み対象外：${parsed.skippedInvalid} 行）" else ""
-        val message = "${parsed.words.size} 件の単語が見つかりました。$skippedNote\n\n$preview$more"
+        val more = if (parsed.words.size > 3) getString(R.string.import_confirm_more, parsed.words.size - 3) else ""
+        val skippedNote = if (parsed.skippedInvalid > 0) getString(R.string.import_confirm_skipped, parsed.skippedInvalid) else ""
+        val message = "${getString(R.string.import_confirm_found, parsed.words.size)}$skippedNote\n\n$preview$more"
 
         fun applyImport(replaceExisting: Boolean) {
             val result = userDictionary.importWords(parsed.words, replaceExisting = replaceExisting)
             userDictSubtitle?.text = userDictionarySubtitle()
             val summary = if (result.skippedDuplicates > 0 || result.truncated > 0) {
                 val sub = buildList {
-                    if (result.skippedDuplicates > 0) add("重複 ${result.skippedDuplicates} 件スキップ")
-                    if (result.truncated > 0) add("上限 ${UserDictionary.MAX_ENTRIES} 件超過 ${result.truncated} 件")
-                }.joinToString("・")
-                "${result.added} 件を取り込みました（$sub）"
+                    if (result.skippedDuplicates > 0) add(getString(R.string.import_result_dup, result.skippedDuplicates))
+                    if (result.truncated > 0) add(getString(R.string.import_result_truncated, result.truncated, UserDictionary.MAX_ENTRIES))
+                }.joinToString(" · ")
+                getString(R.string.import_result_summary_with_notes, result.added, sub)
             } else {
-                "${result.added} 件を取り込みました"
+                getString(R.string.import_result_summary, result.added)
             }
             Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
             showUserDictionaryDialog()
         }
 
         val builder = MaterialAlertDialogBuilder(dialogContext())
-            .setTitle("ユーザー辞書のインポート")
+            .setTitle(getString(R.string.import_confirm_title))
             .setMessage(message)
-            .setPositiveButton(if (existingCount > 0) "追加して取り込む" else "取り込む") { _, _ ->
+            .setPositiveButton(getString(if (existingCount > 0) R.string.import_action_append else R.string.import_action_import)) { _, _ ->
                 applyImport(replaceExisting = false)
             }
-            .setNegativeButton("キャンセル") { _, _ -> showUserDictionaryDialog() }
+            .setNegativeButton(getString(R.string.action_cancel)) { _, _ -> showUserDictionaryDialog() }
         if (existingCount > 0) {
-            builder.setNeutralButton("置き換える") { _, _ ->
+            builder.setNeutralButton(getString(R.string.import_action_replace)) { _, _ ->
                 applyImport(replaceExisting = true)
             }
         }
@@ -965,37 +989,37 @@ class MainActivity : AppCompatActivity() {
             background = inputBoxBackground(focused = false)
             setOnFocusChangeListener { _, hasFocus -> background = inputBoxBackground(focused = hasFocus) }
         }
-        val readingInput = styledInput("例：めあど", existing?.reading.orEmpty())
-        val surfaceInput = styledInput("例：example@gmail.com", existing?.surface.orEmpty())
+        val readingInput = styledInput(getString(R.string.word_reading_hint), existing?.reading.orEmpty())
+        val surfaceInput = styledInput(getString(R.string.word_surface_hint), existing?.surface.orEmpty())
 
-        form.addView(fieldLabel("よみ（ひらがな・英数字）"))
+        form.addView(fieldLabel(getString(R.string.word_reading_label)))
         form.addView(readingInput, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(12) })
-        form.addView(fieldLabel("登録する単語・定型文"))
+        form.addView(fieldLabel(getString(R.string.word_surface_label)))
         form.addView(surfaceInput, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
 
         val builder = MaterialAlertDialogBuilder(dialogContext())
-            .setTitle(if (existing == null) "単語を追加" else "単語を編集")
+            .setTitle(getString(if (existing == null) R.string.word_dialog_add_title else R.string.word_dialog_edit_title))
             .setView(form)
-            .setPositiveButton("保存") { _, _ ->
+            .setPositiveButton(getString(R.string.action_save)) { _, _ ->
                 val r = readingInput.text.toString()
                 val s = surfaceInput.text.toString()
                 val ok = if (existing == null) userDictionary.addOrUpdate(r, s)
                 else userDictionary.replace(existing, r, s)
                 if (ok) {
                     userDictSubtitle?.text = userDictionarySubtitle()
-                    Toast.makeText(this, "ユーザー辞書に保存しました", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.toast_word_saved), Toast.LENGTH_SHORT).show()
                     showUserDictionaryDialog()
                 } else {
-                    Toast.makeText(this, "よみと単語の両方を入力してください", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.toast_word_missing_fields), Toast.LENGTH_SHORT).show()
                     showEditUserWordDialog(existing)
                 }
             }
-            .setNegativeButton("キャンセル") { _, _ -> showUserDictionaryDialog() }
+            .setNegativeButton(getString(R.string.action_cancel)) { _, _ -> showUserDictionaryDialog() }
         if (existing != null) {
-            builder.setNeutralButton("削除") { _, _ ->
+            builder.setNeutralButton(getString(R.string.action_delete)) { _, _ ->
                 userDictionary.remove(existing.reading, existing.surface)
                 userDictSubtitle?.text = userDictionarySubtitle()
-                Toast.makeText(this, "「${existing.surface}」を削除しました", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.toast_word_deleted, existing.surface), Toast.LENGTH_SHORT).show()
                 showUserDictionaryDialog()
             }
         }
@@ -1004,15 +1028,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun showClearLearningDialog(prefs: android.content.SharedPreferences) {
         MaterialAlertDialogBuilder(dialogContext())
-            .setTitle("学習データと絵文字履歴を消去")
-            .setMessage("変換の学習データと最近使った絵文字の履歴をすべて削除しますか？\nキーボード設定やユーザー辞書は残ります。")
-            .setPositiveButton("消去") { _, _ ->
+            .setTitle(getString(R.string.clear_learning_dialog_title))
+            .setMessage(getString(R.string.clear_learning_dialog_message))
+            .setPositiveButton(getString(R.string.action_clear)) { _, _ ->
                 runCatching { filesDir.resolve("learning.bin").delete() }
                 EmojiHistory(getSharedPreferences("emoji_history", MODE_PRIVATE)).clear()
                 prefs.edit().putLong(KeyboardLayoutPrefs.PREF_LEARNING_RESET_EPOCH, System.currentTimeMillis()).apply()
-                Toast.makeText(this, "学習データと絵文字履歴を消去しました", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.toast_learning_cleared), Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("キャンセル", null)
+            .setNegativeButton(getString(R.string.action_cancel), null)
             .show()
     }
 
@@ -1030,32 +1054,34 @@ class MainActivity : AppCompatActivity() {
         if (openedMarket) return
         val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName"))
         runCatching { startActivity(webIntent) }.onFailure {
-            Toast.makeText(this, "Google Play ストアを開けませんでした", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_play_store_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun showPrivacyPolicyDialog() {
-        val policy = assets.open("PRIVACY_POLICY.txt").bufferedReader().use { it.readText() }
-        showTextDialog("プライバシーポリシー", policy)
+        val isJapanese = resources.configuration.locales[0]?.language == "ja"
+        val filename = if (isJapanese) "PRIVACY_POLICY.txt" else "PRIVACY_POLICY_en.txt"
+        val policy = assets.open(filename).bufferedReader().use { it.readText() }
+        showTextDialog(getString(R.string.about_privacy_title), policy)
     }
 
     private fun showRepositoryDialog() {
         MaterialAlertDialogBuilder(dialogContext())
-            .setTitle("ソースコード（GitHub）")
-            .setMessage("本アプリのソースコードは以下のGitHubリポジトリで公開しています。\n\n$REPO_URL")
-            .setPositiveButton("ブラウザで開く") { _, _ ->
+            .setTitle(getString(R.string.about_github_title))
+            .setMessage(getString(R.string.repo_dialog_message, REPO_URL))
+            .setPositiveButton(getString(R.string.action_open_browser)) { _, _ ->
                 runCatching {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL)))
                 }.onFailure {
-                    Toast.makeText(this, "ブラウザを開けませんでした", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.toast_browser_failed), Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNeutralButton("URLをコピー") { _, _ ->
+            .setNeutralButton(getString(R.string.action_copy_url)) { _, _ ->
                 getSystemService(ClipboardManager::class.java)
                     ?.setPrimaryClip(ClipData.newPlainText("Repository URL", REPO_URL))
-                Toast.makeText(this, "リポジトリURLをコピーしました", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.toast_url_copied), Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("閉じる", null)
+            .setNegativeButton(getString(R.string.action_close), null)
             .show()
     }
 
@@ -1075,14 +1101,14 @@ class MainActivity : AppCompatActivity() {
                 ?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             if (header == null) body else "──── $header ────\n\n$body"
         }.joinToString("\n\n")
-        showTextDialog("出典とライセンス", combined)
+        showTextDialog(getString(R.string.licenses_dialog_title), combined)
     }
 
     private fun showTextDialog(title: String, message: String) {
         MaterialAlertDialogBuilder(dialogContext())
             .setTitle(title)
             .setMessage(message)
-            .setPositiveButton("閉じる", null)
+            .setPositiveButton(getString(R.string.action_close), null)
             .show()
     }
 

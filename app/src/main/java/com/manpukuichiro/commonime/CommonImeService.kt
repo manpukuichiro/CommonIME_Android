@@ -129,6 +129,11 @@ class CommonImeService : InputMethodService() {
             renderCandidateHeader()
         } else if (key == KeyboardStyle.PREF_THEME_MODE) {
             refreshTheme(force = true)
+        } else if (key == AppLanguage.PREF_KEY) {
+            applyOneHandedLayout()
+            renderCandidateHeader()
+            renderKeys()
+            renderState()
         } else if (key == "live_conversion") {
             commit()
             liveConversion = prefs.getBoolean(key, true)
@@ -400,7 +405,7 @@ class CommonImeService : InputMethodService() {
         val expand = OperationKey(
             context = this,
             symbol = "one_hand_expand",
-            description = "全幅に戻す",
+            description = localizedString(R.string.cd_one_hand_expand),
             round = false,
             action = {
                 preferences.edit().putString(KeyboardLayoutPrefs.PREF_ONE_HANDED, OneHandedMode.OFF.prefValue).apply()
@@ -413,7 +418,7 @@ class CommonImeService : InputMethodService() {
         val flip = OperationKey(
             context = this,
             symbol = if (active == OneHandedMode.LEFT) "one_hand_right" else "one_hand_left",
-            description = if (active == OneHandedMode.LEFT) "右寄せに切り替え" else "左寄せに切り替え",
+            description = localizedString(if (active == OneHandedMode.LEFT) R.string.cd_one_hand_switch_right else R.string.cd_one_hand_switch_left),
             round = false,
             action = {
                 preferences.edit().putString(KeyboardLayoutPrefs.PREF_ONE_HANDED, flipTarget.prefValue).apply()
@@ -481,8 +486,8 @@ class CommonImeService : InputMethodService() {
         val boundaryButtons = LinearLayout(this).apply {
             orientation = if (rows == 2) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         }
-        val shorten = OperationKey(this, "shorten", "文節を短く", false, { adjustSegmentBoundary(-1) }, palette = palette, flat = true, hapticEnabled = hapticEnabled)
-        val lengthen = OperationKey(this, "lengthen", "文節を長く", false, { adjustSegmentBoundary(1) }, palette = palette, flat = true, hapticEnabled = hapticEnabled)
+        val shorten = OperationKey(this, "shorten", localizedString(R.string.cd_segment_shorten), false, { adjustSegmentBoundary(-1) }, palette = palette, flat = true, hapticEnabled = hapticEnabled)
+        val lengthen = OperationKey(this, "lengthen", localizedString(R.string.cd_segment_lengthen), false, { adjustSegmentBoundary(1) }, palette = palette, flat = true, hapticEnabled = hapticEnabled)
         listOf(shorten, lengthen).forEach {
             boundaryButtons.addView(it, LinearLayout.LayoutParams(dp(38), candidateHeight))
         }
@@ -506,7 +511,7 @@ class CommonImeService : InputMethodService() {
         val toHira = OperationKey(
             context = this,
             symbol = "あ",
-            description = "入力文をすべてひらがなで確定",
+            description = localizedString(R.string.cd_commit_hiragana),
             round = false,
             action = { commitAsScript(katakana = false) },
             character = true,
@@ -518,7 +523,7 @@ class CommonImeService : InputMethodService() {
         val toKata = OperationKey(
             context = this,
             symbol = "ア",
-            description = "入力文をすべてカタカナで確定",
+            description = localizedString(R.string.cd_commit_katakana),
             round = false,
             action = { commitAsScript(katakana = true) },
             character = true,
@@ -566,8 +571,8 @@ class CommonImeService : InputMethodService() {
         val controls = LinearLayout(this).apply {
             orientation = if (rows == 2) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         }
-        val settings = OperationKey(this, "settings", "設定を開く", false, ::openSettings, palette = palette, flat = true, hapticEnabled = hapticEnabled)
-        val emoji = OperationKey(this, "emoji", "絵文字を開く", false, { changeMode("絵文字") }, palette = palette, flat = true, hapticEnabled = hapticEnabled)
+        val settings = OperationKey(this, "settings", localizedString(R.string.cd_open_settings), false, ::openSettings, palette = palette, flat = true, hapticEnabled = hapticEnabled)
+        val emoji = OperationKey(this, "emoji", localizedString(R.string.cd_open_emoji), false, { changeMode("絵文字") }, palette = palette, flat = true, hapticEnabled = hapticEnabled)
         val buttons = if (rows == 2) listOf(settings, emoji) else listOf(emoji, settings)
         buttons.forEach { controls.addView(it, LinearLayout.LayoutParams(dp(44), candidateHeight)) }
         header.addView(controls, LinearLayout.LayoutParams(dp(if (rows == 2) 44 else 88), -1))
@@ -1216,7 +1221,7 @@ class CommonImeService : InputMethodService() {
                 main.post {
                     if (token == generation) {
                         busy = false
-                        status?.text = "変換を読み込めません。かな入力は使用できます"
+                        status?.text = localizedString(R.string.status_engine_error)
                     }
                     liveDone()
                 }
@@ -1470,7 +1475,7 @@ class CommonImeService : InputMethodService() {
                 main.post {
                     if (token == generation) {
                         busy = false
-                        status?.text = "変換を読み込めません。かな入力は使用できます"
+                        status?.text = localizedString(R.string.status_engine_error)
                     }
                     previewDone()
                 }
@@ -1789,9 +1794,16 @@ class CommonImeService : InputMethodService() {
         button.background = KeyboardStyle.candidateChip(resources.displayMetrics.density, palette, selected)
     }
 
+    private fun localizedCandidateLabel(candidate: Candidate): String = when {
+        candidate.flags and 128 != 0 -> candidate.text + localizedString(R.string.candidate_typo_suffix, candidate.correctedReading)
+        candidate.flags and 1 != 0 -> candidate.text + localizedString(R.string.candidate_pred_suffix)
+        candidate.flags and NativeEngine.FLAG_PREFIX != 0 -> "${candidate.text}…"
+        else -> candidate.text
+    }
+
     private fun formatCandidateLabel(candidate: Candidate, showingNext: Boolean): CharSequence {
         if (showingNext) return candidate.text
-        val full = candidate.label
+        val full = localizedCandidateLabel(candidate)
         val suffixStart = candidate.text.length
         if (full.length <= suffixStart || !full.startsWith(candidate.text)) return full
         val subtleColor = (palette.muted and 0x00FFFFFF) or (if (palette.isDark) 0xA8000000.toInt() else 0x99000000.toInt())
@@ -1845,9 +1857,11 @@ class CommonImeService : InputMethodService() {
         val key = OperationKey(
             context = this@CommonImeService,
             symbol = if (english) "ぁA" else "あa",
-            description = if (returning) {
-                if (english) "英語入力に戻る" else "日本語入力に戻る"
-            } else if (english) "英語入力。日本語に切り替え" else "日本語入力。英語に切り替え",
+            description = localizedString(
+                if (returning) {
+                    if (english) R.string.cd_switch_lang_back_en else R.string.cd_switch_lang_back_ja
+                } else if (english) R.string.cd_switch_lang_to_ja else R.string.cd_switch_lang_to_en,
+            ),
             round = true,
             action = { changeMode(if (returning) languageMode else if (english) "あ" else "ABC") },
             palette = palette,
@@ -1870,7 +1884,7 @@ class CommonImeService : InputMethodService() {
             return OperationKey(
                 this@CommonImeService,
                 if (left) "left" else "right",
-                if (left) "カーソルを左へ。変換中は文節移動、長押しで文節を短く" else "カーソルを右へ。変換中は文節移動、長押しで文節を長く",
+                localizedString(if (left) R.string.cd_cursor_left else R.string.cd_cursor_right),
                 false,
                 { moveCursor(direction) },
                 palette = palette,
@@ -1899,9 +1913,9 @@ class CommonImeService : InputMethodService() {
             for (r in 0..3) {
                 val line = row().apply { layoutParams.height = keyDp(if (compactVertical) 46 else 70) }
                 when (r) {
-                    0 -> undoKey = line.operation("undo", "未確定の入力を戻す", action = ::undoReading)
+                    0 -> undoKey = line.operation("undo", localizedString(R.string.cd_undo), action = ::undoReading)
                     1 -> line.cursorKey(-1)
-                    2 -> line.operation("?123", "数字と記号") { changeMode("123") }
+                    2 -> line.operation("?123", localizedString(R.string.cd_symbols)) { changeMode("123") }
                     3 -> line.languageToggle()
                 }
                 val groups = when (r) {
@@ -1911,22 +1925,22 @@ class CommonImeService : InputMethodService() {
                     else -> listOf("", "わをんー〜", "、。？！…")
                 }
                 groups.forEach { group ->
-                    if (group.isEmpty()) line.operation("゛゜", "濁点・半濁点・小文字", action = ::modifyKana)
+                    if (group.isEmpty()) line.operation("゛゜", localizedString(R.string.cd_modify_kana), action = ::modifyKana)
                     else line.addView(
                         FlickKey(this, group, ::append, preferences.getBoolean("flick_guide", true), palette, hapticEnabled),
                         LinearLayout.LayoutParams(0, -1, 1f),
                     )
                 }
                 when (r) {
-                    0 -> line.operation("delete", "削除", action = ::delete)
+                    0 -> line.operation("delete", localizedString(R.string.cd_delete), action = ::delete)
                     1 -> line.cursorKey(1)
-                    2 -> spaceKey = line.operation("space", "空白・変換。長押しでキーボード切替", action = ::spaceOrConvert).apply {
+                    2 -> spaceKey = line.operation("space", localizedString(R.string.cd_space_convert), action = ::spaceOrConvert).apply {
                         setOnLongClickListener {
                             showInputMethodPicker()
                             true
                         }
                     }
-                    3 -> enterKeys += line.operation("enter", "確定・改行", true, ::enter)
+                    3 -> enterKeys += line.operation("enter", localizedString(R.string.cd_enter_commit_newline), true, ::enter)
                 }
             }
         } else if (mode == "ABC" || japaneseQwerty) {
@@ -1966,13 +1980,13 @@ class CommonImeService : InputMethodService() {
                     letters.forEach { ch ->
                         letterKeys += character(letterLabel(ch)) { append(if (ch == '-') "-" else letterLabel(ch)) } to ch
                     }
-                    if (index == 2) operation("delete", "削除", 1.4f, action = ::delete)
+                    if (index == 2) operation("delete", localizedString(R.string.cd_delete), 1.4f, action = ::delete)
                 }
             }
             qwertyRow().apply {
                 languageToggle(1.4f)
-                operation("?123", "数字と記号", 1f) { changeMode("123") }
-                operation(if (japaneseQwerty) "、" else ",", "読点", 0.85f) { append(",") }
+                operation("?123", localizedString(R.string.cd_symbols), 1f) { changeMode("123") }
+                operation(if (japaneseQwerty) "、" else ",", localizedString(if (japaneseQwerty) R.string.cd_touten else R.string.cd_comma), 0.85f) { append(",") }
                 cursorKey(-1, 0.95f)
                 spaceKey = character(if (japaneseQwerty) "日本語" else "English", 2.7f, 14f) {
                     if (japaneseQwerty) {
@@ -1982,12 +1996,12 @@ class CommonImeService : InputMethodService() {
                 }.also { it.enableCursorSwipe(::moveCursor, ::showInputMethodPicker) }
                 cursorKey(1, 0.95f)
                 character(if (japaneseQwerty) "。" else ".", 0.85f, if (japaneseQwerty) 24f else 26f) { append(".") }
-                enterKeys += operation("enter", "確定・改行", 1.4f, true, ::enter)
+                enterKeys += operation("enter", localizedString(R.string.cd_enter_commit_newline), 1.4f, true, ::enter)
             }
         } else if (mode == "絵文字") {
             lateinit var picker: EmojiPickerView
             picker = EmojiPickerView(
-                context = this,
+                context = AppLanguage.wrap(this),
                 history = EmojiHistory(getSharedPreferences("emoji_history", MODE_PRIVATE)),
                 privateMode = privateMode,
                 english = languageMode == "ABC",
@@ -2062,16 +2076,16 @@ class CommonImeService : InputMethodService() {
             rows.forEachIndexed { index, symbols ->
                 symbolRow().apply {
                     if (index == 2 && !numeric) {
-                        if (qwertySymbols) operation("numpad", "テンキー", 1.4f, white = true) { changeMode("テンキー") }
-                        else operation(if (mode == "123") "=\\<" else "?123", "記号ページを切り替え", 1.4f) {
+                        if (qwertySymbols) operation("numpad", localizedString(R.string.cd_numpad), 1.4f, white = true) { changeMode("テンキー") }
+                        else operation(if (mode == "123") "=\\<" else "?123", localizedString(R.string.cd_symbol_page), 1.4f) {
                             changeMode(if (mode == "123") "記号" else "123")
                         }
                     }
                     symbols.forEach { symbol(it.toString()) }
                     if (numeric) {
-                        if (index == 0) operation("delete", "削除", action = ::delete)
+                        if (index == 0) operation("delete", localizedString(R.string.cd_delete), action = ::delete)
                         else symbol(if (index == 1) "-" else "+")
-                    } else if (index == 2) operation("delete", "削除", 1.4f, action = ::delete)
+                    } else if (index == 2) operation("delete", localizedString(R.string.cd_delete), 1.4f, action = ::delete)
                 }
             }
             symbolRow().apply {
@@ -2082,28 +2096,28 @@ class CommonImeService : InputMethodService() {
                 }
                 languageToggle(1.4f)
                 if (qwertySymbols) {
-                    operation(if (mode == "123") "=\\<" else "?123", "記号ページを切り替え") {
+                    operation(if (mode == "123") "=\\<" else "?123", localizedString(R.string.cd_symbol_page)) {
                         changeMode(if (mode == "123") "記号" else "123")
                     }
-                    operation(",", "カンマ", 0.85f) { append(",") }
+                    operation(",", localizedString(R.string.cd_comma), 0.85f) { append(",") }
                     cursorKey(-1, 0.95f)
                 } else {
-                    operation(",", "カンマ") { append(",") }
-                    operation(if (numeric) "?123" else "numpad", if (numeric) "記号配列に戻る" else "テンキー", white = true) {
+                    operation(",", localizedString(R.string.cd_comma)) { append(",") }
+                    operation(if (numeric) "?123" else "numpad", localizedString(if (numeric) R.string.cd_back_to_symbols else R.string.cd_numpad), white = true) {
                         changeMode(if (numeric) "123" else "テンキー")
                     }
                 }
                 if (numeric) symbol("0", 4.2f)
                 else symbol(if (languageMode == "ABC") "English" else "日本語", if (qwertySymbols) 2.7f else 4.2f, 14f) { append(" ") }.apply {
-                    contentDescription = "$contentDescription。長押しでキーボード切替"
+                    contentDescription = localizedString(R.string.cd_space_switch_keyboard, contentDescription)
                     setOnLongClickListener {
                         showInputMethodPicker()
                         true
                     }
                 }
                 if (qwertySymbols) cursorKey(1, 0.95f)
-                operation(".", "ピリオド", if (qwertySymbols) 0.85f else 1f) { append(".") }
-                enterKeys += operation("enter", "確定・改行", 1.4f, true, action = ::enter)
+                operation(".", localizedString(R.string.cd_period), if (qwertySymbols) 0.85f else 1f) { append(".") }
+                enterKeys += operation("enter", localizedString(R.string.cd_enter_commit_newline), 1.4f, true, action = ::enter)
             }
         }
         root?.requestApplyInsets()
@@ -2239,7 +2253,7 @@ class CommonImeService : InputMethodService() {
         if (!anchor.isAttachedToWindow || anchor.windowToken == null) return
         val density = resources.displayMetrics.density
         val actionView = TextView(this).apply {
-            text = "「${candidate.text}」を学習から削除"
+            text = localizedString(R.string.candidate_forget_action, candidate.text)
             textSize = 13.5f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(palette.ink)
@@ -2294,7 +2308,7 @@ class CommonImeService : InputMethodService() {
         worker.execute {
             runCatching { nativeEngine().run(NativeEngine.FORGET, reading = targetReading, context = surface) }
             main.post {
-                Toast.makeText(this, "「$surface」を学習から削除しました", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, localizedString(R.string.toast_candidate_forgotten, surface), Toast.LENGTH_SHORT).show()
                 if (token != generation || reading.isEmpty()) return@post
                 if (liveActive) {
                     if (liveSegmented) {
@@ -2325,14 +2339,14 @@ class CommonImeService : InputMethodService() {
             converting || busy || readingHistory.isNotEmpty()
         }
         spaceKey?.caption = if (reading.isNotEmpty()) "変換" else null
-        val enterLabel = EnterKeyLabel.of(currentInputEditorInfo, reading.isNotEmpty() && mode == "あ")
+        val enterLabel = EnterKeyLabel.of(currentInputEditorInfo, reading.isNotEmpty() && mode == "あ", AppLanguage.wrap(this))
         enterKeys.forEach {
             it.caption = enterLabel
-            it.contentDescription = enterLabel ?: "改行"
+            it.contentDescription = enterLabel ?: localizedString(R.string.cd_enter_newline)
         }
         status?.text = when {
             reading.isEmpty() -> ""
-            converting -> "文節 ${(state?.segment ?: 0) + 1} / ${state?.segmentCount ?: 1}  ·  $reading"
+            converting -> localizedString(R.string.status_segment, (state?.segment ?: 0) + 1, state?.segmentCount ?: 1, reading)
             else -> reading
         }
         val liveWholePrefix = if (liveActive && !liveSegmented) LiveTrigger.splitCommittedPrefix(reading).first else ""
@@ -2385,7 +2399,7 @@ class CommonImeService : InputMethodService() {
         updateHardwareModeBadge()
         keys?.visibility = if (compactHardwareBar && mode != "絵文字") View.GONE else View.VISIBLE
         if (reading.isEmpty() && !showingNext && compactHardwareBar) {
-            status?.text = if (mode == "あ") "日本語入力（ローマ字）" else "英数字入力"
+            status?.text = localizedString(if (mode == "あ") R.string.hw_status_japanese else R.string.hw_status_english)
         }
 
         val strip = candidates
@@ -2430,13 +2444,17 @@ class CommonImeService : InputMethodService() {
                         true
                     }
                 }
+                val spokenLabel = localizedCandidateLabel(candidate)
                 contentDescription = when {
-                    showingNext -> "次の語：${candidate.text}"
-                    candidate.flags and NativeEngine.FLAG_PREFIX != 0 -> "${candidate.text}だけ確定し、残りを続けて変換"
-                    canForget -> "${candidate.label}。長押しで学習から削除"
-                    else -> candidate.label
+                    showingNext -> localizedString(R.string.cd_candidate_next, candidate.text)
+                    candidate.flags and NativeEngine.FLAG_PREFIX != 0 -> localizedString(R.string.cd_candidate_prefix, candidate.text)
+                    canForget -> localizedString(R.string.cd_candidate_forget, spokenLabel)
+                    else -> spokenLabel
                 }
             }
         }, selected)
     }
+
+    private fun localizedString(@androidx.annotation.StringRes resId: Int, vararg args: Any): String =
+        AppLanguage.wrap(this).getString(resId, *args)
 }

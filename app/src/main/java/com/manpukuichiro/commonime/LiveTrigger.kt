@@ -1,18 +1,21 @@
 package com.manpukuichiro.commonime
 
+import androidx.annotation.StringRes
+
 enum class LiveSpeed(
     val prefValue: String,
     val label: String,
+    @get:StringRes val labelRes: Int,
     val delayMs: Long,
     val singleCharDelayMs: Long,
     val deleteDelayMs: Long,
     val autoConvertStride: Int,
 ) {
-    CAUTIOUS("cautious", "慎重", 750L, 1000L, 650L, 10),
-    SLOW("slow", "ゆっくり", 500L, 800L, 500L, 8),
-    NORMAL("normal", "標準", 300L, 600L, 350L, 6),
-    FAST("fast", "速め", 120L, 350L, 220L, 4),
-    FASTEST("fastest", "最速", 0L, 200L, 150L, 2);
+    CAUTIOUS("cautious", "慎重", R.string.live_speed_cautious, 750L, 1000L, 650L, 10),
+    SLOW("slow", "ゆっくり", R.string.live_speed_slow, 500L, 800L, 500L, 8),
+    NORMAL("normal", "標準", R.string.live_speed_normal, 300L, 600L, 350L, 6),
+    FAST("fast", "速め", R.string.live_speed_fast, 120L, 350L, 220L, 4),
+    FASTEST("fastest", "最速", R.string.live_speed_fastest, 0L, 200L, 150L, 2);
 
     companion object {
         const val PREF_KEY = "live_speed"
