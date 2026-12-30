@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -36,6 +37,16 @@ class MainActivity : AppCompatActivity() {
     private var userDictSubtitle: TextView? = null
     private val userDictionary by lazy { UserDictionary(getSharedPreferences(UserDictionary.PREFS_NAME, MODE_PRIVATE)) }
     private var density = 1f
+
+    private val exportDictionaryLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+            if (uri != null) exportUserDictionaryTo(uri)
+        }
+
+    private val importDictionaryLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) importUserDictionaryFrom(uri)
+        }
 
     private fun dp(n: Int) = (n * density).toInt()
 
@@ -717,6 +728,58 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(12), dp(20), dp(4))
         }
         var dialogRef: androidx.appcompat.app.AlertDialog? = null
+
+        val ioRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun ioButton(label: String, enabled: Boolean = true, onClick: () -> Unit) = TextView(this).apply {
+            text = label
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            isEnabled = enabled
+            isClickable = enabled
+            isFocusable = enabled
+            setTextColor(if (enabled) palette.accentText else palette.muted)
+            alpha = if (enabled) 1f else 0.45f
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = KeyboardStyle.rippleRounded(
+                palette.cardBg,
+                if (enabled) palette.pressed else palette.cardBg,
+                10f * density,
+                palette.divider,
+                maxOf(1, (1f * density).toInt()),
+            )
+            if (enabled) setOnClickListener { onClick() }
+        }
+        ioRow.addView(
+            ioButton("インポート") {
+                dialogRef?.dismiss()
+                runCatching {
+                    importDictionaryLauncher.launch(arrayOf("text/*", "application/json", "application/zip", "*/*"))
+                }.onFailure {
+                    Toast.makeText(this, "ファイル選択を開けませんでした", Toast.LENGTH_SHORT).show()
+                }
+            },
+            LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(8) },
+        )
+        ioRow.addView(
+            ioButton("エクスポート", enabled = entries.isNotEmpty()) {
+                dialogRef?.dismiss()
+                runCatching {
+                    exportDictionaryLauncher.launch(UserDictionary.DEFAULT_EXPORT_FILENAME)
+                }.onFailure {
+                    Toast.makeText(this, "保存先選択を開けませんでした", Toast.LENGTH_SHORT).show()
+                }
+            },
+            LinearLayout.LayoutParams(0, -2, 1f),
+        )
+        container.addView(ioRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        container.addView(View(this).apply {
+            setBackgroundColor(palette.divider)
+        }, LinearLayout.LayoutParams(-1, maxOf(1, (0.75f * density).toInt())).apply { bottomMargin = dp(6) })
+
         if (entries.isEmpty()) {
             container.addView(TextView(this).apply {
                 text = "まだ単語が登録されていません。\n「単語を追加」から読みと変換先（メールアドレス・名前・定型文など）を登録できます。"
@@ -779,6 +842,100 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("単語を追加") { _, _ -> showEditUserWordDialog(null) }
             .setNegativeButton("閉じる", null)
             .show()
+    }
+
+    private fun exportUserDictionaryTo(uri: Uri) {
+        val entries = userDictionary.entries()
+        if (entries.isEmpty()) {
+            Toast.makeText(this, "エクスポートする単語がありません", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val tsv = UserDictionary.formatTsv(entries)
+        val ok = runCatching {
+            contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                out.write(tsv.toByteArray(Charsets.UTF_8))
+                out.flush()
+            } ?: error("OutputStream unavailable")
+        }.isSuccess
+        Toast.makeText(
+            this,
+            if (ok) "ユーザー辞書をエクスポートしました（${entries.size} 件）"
+            else "エクスポートに失敗しました",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    private fun importUserDictionaryFrom(uri: Uri) {
+        val bytes = runCatching {
+            contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    if (total > UserDictionary.MAX_IMPORT_BYTES) return@use null
+                    out.write(buf, 0, n)
+                }
+                out.toByteArray()
+            }
+        }.getOrElse {
+            Toast.makeText(this, "ファイルを読み込めませんでした", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (bytes == null) {
+            Toast.makeText(this, "ファイルサイズが大きすぎます（最大 2MB）", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val parsed = UserDictionary.parseImportBytes(bytes)
+        if (parsed.words.isEmpty()) {
+            Toast.makeText(
+                this,
+                "取り込める単語が見つかりませんでした（TSV / Gboard ZIP / JSON に対応）",
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
+        showImportConfirmDialog(parsed)
+    }
+
+    private fun showImportConfirmDialog(parsed: UserDictionaryParseResult) {
+        val existingCount = userDictionary.entries().size
+        val preview = parsed.words.take(3).joinToString("\n") { "・${it.reading} → ${it.surface}" }
+        val more = if (parsed.words.size > 3) "\n…ほか ${parsed.words.size - 3} 件" else ""
+        val skippedNote = if (parsed.skippedInvalid > 0) "\n（読み込み対象外：${parsed.skippedInvalid} 行）" else ""
+        val message = "${parsed.words.size} 件の単語が見つかりました。$skippedNote\n\n$preview$more"
+
+        fun applyImport(replaceExisting: Boolean) {
+            val result = userDictionary.importWords(parsed.words, replaceExisting = replaceExisting)
+            userDictSubtitle?.text = userDictionarySubtitle()
+            val summary = if (result.skippedDuplicates > 0 || result.truncated > 0) {
+                val sub = buildList {
+                    if (result.skippedDuplicates > 0) add("重複 ${result.skippedDuplicates} 件スキップ")
+                    if (result.truncated > 0) add("上限 ${UserDictionary.MAX_ENTRIES} 件超過 ${result.truncated} 件")
+                }.joinToString("・")
+                "${result.added} 件を取り込みました（$sub）"
+            } else {
+                "${result.added} 件を取り込みました"
+            }
+            Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
+            showUserDictionaryDialog()
+        }
+
+        val builder = MaterialAlertDialogBuilder(dialogContext())
+            .setTitle("ユーザー辞書のインポート")
+            .setMessage(message)
+            .setPositiveButton(if (existingCount > 0) "追加して取り込む" else "取り込む") { _, _ ->
+                applyImport(replaceExisting = false)
+            }
+            .setNegativeButton("キャンセル") { _, _ -> showUserDictionaryDialog() }
+        if (existingCount > 0) {
+            builder.setNeutralButton("置き換える") { _, _ ->
+                applyImport(replaceExisting = true)
+            }
+        }
+        builder.show()
     }
 
     private fun showEditUserWordDialog(existing: UserWord?) {
