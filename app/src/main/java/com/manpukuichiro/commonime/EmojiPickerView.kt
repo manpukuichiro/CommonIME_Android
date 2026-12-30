@@ -39,7 +39,10 @@ class EmojiPickerView(
     private val palette: KeyboardPalette = KeyboardStyle.palette(context),
     private val hapticEnabled: Boolean = true,
 ) : LinearLayout(context) {
-    private val landscape = resources.configuration.orientation == 2
+    private val landscape = KeyboardScreenLayout.isCompactHeight(
+        resources.configuration.screenHeightDp,
+        resources.configuration.orientation == 2,
+    )
     private val density = resources.displayMetrics.density
     private fun dp(n: Int) = (n * density).toInt()
     private var catalog: EmojiCatalog? = null

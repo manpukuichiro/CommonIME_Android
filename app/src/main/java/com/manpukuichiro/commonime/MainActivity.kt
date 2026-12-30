@@ -58,9 +58,10 @@ class MainActivity : AppCompatActivity() {
         applySystemBars()
 
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        val sidePad = dp(KeyboardScreenLayout.settingsSideInsetDp(resources.configuration.screenWidthDp, 18))
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(20), dp(18), dp(28))
+            setPadding(sidePad, dp(20), sidePad, dp(28))
         }
 
         // Brand Header

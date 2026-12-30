@@ -120,6 +120,7 @@ class CommonImeService : InputMethodService() {
             commit()
             japaneseLayout = prefs.getString(key, "flick") ?: "flick"
             syncKeyboardSubtype()
+            applyOneHandedLayout()
             renderKeys()
             renderState()
         } else if (key == "flick_guide" && mode == "あ" && !japaneseQwerty) {
@@ -165,10 +166,25 @@ class CommonImeService : InputMethodService() {
         }
     }
 
+    private fun screenGeometry(): KeyboardGeometry {
+        val cfg = resources.configuration
+        val wideKeyLayout = mode == "ABC" || japaneseQwerty || mode == "絵文字"
+        return KeyboardScreenLayout.compute(
+            screenWidthDp = cfg.screenWidthDp,
+            screenHeightDp = cfg.screenHeightDp,
+            landscapeOrientation = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE,
+            oneHandedPref = oneHandedMode,
+            compactHardwareBar = compactHardwareBar,
+            isWideKeyLayout = wideKeyLayout,
+        )
+    }
+
+    private fun isCompactVertical(): Boolean = screenGeometry().compactVertical
+
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun keyDp(baseDp: Int) = dp(KeyboardLayoutPrefs.scaledDp(baseDp, keyboardHeight, resources.configuration.orientation == 2))
+    private fun keyDp(baseDp: Int) = dp(KeyboardLayoutPrefs.scaledDp(baseDp, keyboardHeight, isCompactVertical()))
     private fun keyFloatPx(baseDp: Float) = Math.round(
-        KeyboardLayoutPrefs.scaledFloat(baseDp, keyboardHeight, resources.configuration.orientation == 2) *
+        KeyboardLayoutPrefs.scaledFloat(baseDp, keyboardHeight, isCompactVertical()) *
             resources.displayMetrics.density,
     )
 
@@ -207,6 +223,7 @@ class CommonImeService : InputMethodService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        dismissForgetPopup()
         hardwareTypingActive = false
         refreshTheme(force = false)
         syncHardwareCompactLayout(force = true)
@@ -313,12 +330,19 @@ class CommonImeService : InputMethodService() {
         applyWindowTheme()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_HORIZONTAL
             setBackgroundColor(palette.background)
             // Keys draw their own gaps, so the screen edges stay touchable.
             setPadding(0, 0, 0, dp(3))
             setOnApplyWindowInsetsListener { view, insets ->
                 val bars = insets.getInsets(android.view.WindowInsets.Type.navigationBars())
-                view.setPadding(bars.left, 0, bars.right, dp(3) + bars.bottom)
+                val cutouts = insets.getInsets(android.view.WindowInsets.Type.displayCutout())
+                view.setPadding(
+                    maxOf(bars.left, cutouts.left),
+                    0,
+                    maxOf(bars.right, cutouts.right),
+                    dp(3) + bars.bottom,
+                )
                 insets
             }
         }
@@ -343,20 +367,31 @@ class CommonImeService : InputMethodService() {
         val column = keyboardColumn ?: return
         oneHandGutter?.let { container.removeView(it) }
         oneHandGutter = null
-        val landscape = resources.configuration.orientation == 2
-        val active = if (landscape || compactHardwareBar) OneHandedMode.OFF else oneHandedMode
+        val geometry = screenGeometry()
+        val active = geometry.effectiveOneHanded
         if (active == OneHandedMode.OFF) {
+            container.gravity = Gravity.CENTER_HORIZONTAL
+            val targetWidth = geometry.columnWidthDp?.let { dp(it) } ?: LinearLayout.LayoutParams.MATCH_PARENT
             column.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
+                targetWidth,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             )
             return
         }
-        column.layoutParams = LinearLayout.LayoutParams(
-            0,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            KeyboardLayoutPrefs.ONE_HANDED_WIDTH_RATIO,
-        )
+        container.gravity = if (active == OneHandedMode.RIGHT) Gravity.END else Gravity.START
+        val cappedWidth = geometry.columnWidthDp?.let { dp(it) }
+        if (cappedWidth != null) {
+            column.layoutParams = LinearLayout.LayoutParams(
+                cappedWidth,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+        } else {
+            column.layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                KeyboardLayoutPrefs.ONE_HANDED_WIDTH_RATIO,
+            )
+        }
         val gutter = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -390,11 +425,15 @@ class CommonImeService : InputMethodService() {
         gutter.addView(expand, LinearLayout.LayoutParams(dp(44), dp(52)).apply { bottomMargin = dp(12) })
         gutter.addView(flip, LinearLayout.LayoutParams(dp(44), dp(52)))
         oneHandGutter = gutter
-        val gutterParams = LinearLayout.LayoutParams(
-            0,
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            1f - KeyboardLayoutPrefs.ONE_HANDED_WIDTH_RATIO,
-        )
+        val gutterParams = if (cappedWidth != null) {
+            LinearLayout.LayoutParams(dp(56), LinearLayout.LayoutParams.MATCH_PARENT)
+        } else {
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                1f - KeyboardLayoutPrefs.ONE_HANDED_WIDTH_RATIO,
+            )
+        }
         if (active == OneHandedMode.RIGHT) container.addView(gutter, 0, gutterParams)
         else container.addView(gutter, gutterParams)
     }
@@ -411,7 +450,7 @@ class CommonImeService : InputMethodService() {
     private fun renderCandidateHeader() {
         val container = keyboardColumn ?: return
         keyboardHeader?.let { container.removeView(it) }
-        val landscape = resources.configuration.orientation == 2
+        val compactVertical = isCompactVertical()
         val compact = compactHardwareBar
         val rows = if (compact) 1 else preferences.getInt("candidate_rows", 2).coerceIn(1, 2)
         shownCandidates = emptyList()
@@ -421,7 +460,7 @@ class CommonImeService : InputMethodService() {
             gravity = Gravity.CENTER_VERTICAL
         }
         keyboardHeader = header
-        val candidateHeight = dp(if (landscape || compact) 40 else 44)
+        val candidateHeight = dp(if (compactVertical || compact) 40 else 44)
         val badge = TextView(this).apply {
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
@@ -1790,6 +1829,7 @@ class CommonImeService : InputMethodService() {
             languageMode = newMode
             preferences.edit().putString("mode", newMode).apply()
         }
+        applyOneHandedLayout()
         renderKeys()
         renderState()
     }
@@ -1822,7 +1862,8 @@ class CommonImeService : InputMethodService() {
         keyboardHeader?.visibility = if (mode == "絵文字") View.GONE else View.VISIBLE
         container.setPadding(0, if (mode == "絵文字") 0 else dp(4), 0, 0)
         container.removeAllViews()
-        val height = if (resources.configuration.orientation == 2) 42 else 62
+        val compactVertical = isCompactVertical()
+        val height = if (compactVertical) 42 else 62
         fun row(): LinearLayout = LinearLayout(this).also { container.addView(it, LinearLayout.LayoutParams(-1, keyDp(height))) }
         fun LinearLayout.cursorKey(direction: Int, weight: Float = 1f): OperationKey {
             val left = direction < 0
@@ -1856,7 +1897,7 @@ class CommonImeService : InputMethodService() {
                 return key
             }
             for (r in 0..3) {
-                val line = row().apply { layoutParams.height = keyDp(if (resources.configuration.orientation == 2) 46 else 70) }
+                val line = row().apply { layoutParams.height = keyDp(if (compactVertical) 46 else 70) }
                 when (r) {
                     0 -> undoKey = line.operation("undo", "未確定の入力を戻す", action = ::undoReading)
                     1 -> line.cursorKey(-1)
@@ -1913,7 +1954,7 @@ class CommonImeService : InputMethodService() {
             }
 
             fun qwertyRow() = row().apply {
-                val baseHeight = if (resources.configuration.orientation == 2) 38 else 56
+                val baseHeight = if (compactVertical) 38 else 56
                 layoutParams.height = keyFloatPx(baseHeight * 1.2f)
             }
             if (qwertyNumberRow) {
@@ -1974,7 +2015,7 @@ class CommonImeService : InputMethodService() {
                 hapticEnabled = hapticEnabled,
             )
             emojiPicker = picker
-            container.addView(picker, LinearLayout.LayoutParams(-1, keyDp(if (resources.configuration.orientation == 2) 280 else 420)))
+            container.addView(picker, LinearLayout.LayoutParams(-1, keyDp(if (compactVertical) 280 else 420)))
             worker.execute {
                 val result = runCatching { EmojiCatalog.load(this) }
                 main.post {
@@ -1982,7 +2023,7 @@ class CommonImeService : InputMethodService() {
                 }
             }
         } else {
-            fun symbolRow() = row().apply { layoutParams.height = keyDp(if (resources.configuration.orientation == 2) 46 else 70) }
+            fun symbolRow() = row().apply { layoutParams.height = keyDp(if (compactVertical) 46 else 70) }
             fun LinearLayout.symbol(value: String, weight: Float = 1f, size: Float = 26f, action: () -> Unit = { append(value) }): OperationKey {
                 return OperationKey(this@CommonImeService, value, value, false, action, true, size, palette = palette, hapticEnabled = hapticEnabled).also {
                     addView(it, LinearLayout.LayoutParams(0, -1, weight))
@@ -2036,7 +2077,7 @@ class CommonImeService : InputMethodService() {
             symbolRow().apply {
                 if (qwertySymbols) {
                     // Keep the page switch at the same bounds as QWERTY's ?123 key.
-                    val baseHeight = if (resources.configuration.orientation == 2) 38 else 56
+                    val baseHeight = if (compactVertical) 38 else 56
                     layoutParams.height = keyFloatPx(baseHeight * 1.2f)
                 }
                 languageToggle(1.4f)
