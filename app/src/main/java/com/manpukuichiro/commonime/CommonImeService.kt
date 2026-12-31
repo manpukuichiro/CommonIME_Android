@@ -2350,27 +2350,37 @@ class CommonImeService : InputMethodService() {
             baseWithoutDynamic.forEach { add(it.candidate.text) }
         }
         val dynamicDates = DateTimeCandidates.candidatesFor(sourceReading).filterNot { it.text in existingTexts }
+        dynamicDates.forEach { existingTexts.add(it.text) }
+        val phrasePreds = if (allowUserPrefix) {
+            CommonPhrasePredictions.predictionsFor(sourceReading, 2).filterNot { it.text in existingTexts }
+        } else emptyList()
 
-        val merged = ArrayList<DisplayedCandidate>(exactUser.size + prefixUser.size + numericDates.size + dynamicDates.size + baseWithoutDynamic.size)
+        val merged = ArrayList<DisplayedCandidate>(
+            exactUser.size + prefixUser.size + numericDates.size + dynamicDates.size + phrasePreds.size + baseWithoutDynamic.size,
+        )
         if (exactUser.isNotEmpty()) {
             exactUser.forEach { merged.add(DisplayedCandidate(it, -1)) }
             prefixUser.forEach { merged.add(DisplayedCandidate(it, -1)) }
             numericDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
             dynamicDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
+            phrasePreds.forEach { merged.add(DisplayedCandidate(it, -1)) }
             merged.addAll(baseWithoutDynamic)
         } else if (numericDates.isNotEmpty()) {
             numericDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
             prefixUser.forEach { merged.add(DisplayedCandidate(it, -1)) }
             dynamicDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
+            phrasePreds.forEach { merged.add(DisplayedCandidate(it, -1)) }
             merged.addAll(baseWithoutDynamic)
         } else if (baseWithoutDynamic.isNotEmpty()) {
             merged.add(baseWithoutDynamic.first())
             prefixUser.forEach { merged.add(DisplayedCandidate(it, -1)) }
             dynamicDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
+            phrasePreds.forEach { merged.add(DisplayedCandidate(it, -1)) }
             for (i in 1 until baseWithoutDynamic.size) merged.add(baseWithoutDynamic[i])
         } else {
             prefixUser.forEach { merged.add(DisplayedCandidate(it, -1)) }
             dynamicDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
+            phrasePreds.forEach { merged.add(DisplayedCandidate(it, -1)) }
         }
 
         if (!includePrefixes || prefixCandidates.isEmpty()) return merged

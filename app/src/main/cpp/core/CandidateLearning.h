@@ -42,6 +42,9 @@ public:
         std::wstring_view reading,
         std::vector<ConversionCandidate>& candidates,
         std::wstring_view context = {}) const;
+    [[nodiscard]] std::vector<ConversionCandidate> PredictPrefixCached(
+        std::wstring_view reading,
+        std::size_t maximum_candidates = 2) const;
     void Reorder(
         std::wstring_view reading,
         std::vector<ConversionCandidate>& candidates,

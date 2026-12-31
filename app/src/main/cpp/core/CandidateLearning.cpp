@@ -105,6 +105,47 @@ void CandidateLearning::ReorderCached(
     }
 }
 
+std::vector<ConversionCandidate> CandidateLearning::PredictPrefixCached(
+    std::wstring_view reading,
+    std::size_t maximum_candidates) const {
+    if (!IsEnabled() || maximum_candidates == 0 || reading.size() < 2 || reading.size() > 10) {
+        return {};
+    }
+    struct Match {
+        std::wstring text;
+        std::size_t reading_len = 0;
+        std::uint32_t count = 0;
+    };
+    std::vector<Match> matches;
+    for (const LearningKey& key : explicit_keys_) {
+        if (!key.context.empty() || key.reading.size() <= reading.size() ||
+            !key.reading.starts_with(reading)) {
+            continue;
+        }
+        const std::uint32_t count = ExplicitCountLocked(key.reading, key.text, {});
+        if (count == 0) continue;
+        matches.push_back({key.text, key.reading.size(), count});
+    }
+    std::ranges::sort(matches, [](const Match& a, const Match& b) {
+        if (a.count != b.count) return a.count > b.count;
+        if (a.reading_len != b.reading_len) return a.reading_len < b.reading_len;
+        return a.text < b.text;
+    });
+    std::vector<ConversionCandidate> results;
+    results.reserve(maximum_candidates);
+    for (auto& match : matches) {
+        if (results.size() >= maximum_candidates) break;
+        if (std::ranges::find(results, match.text, &ConversionCandidate::text) != results.end()) {
+            continue;
+        }
+        ConversionCandidate candidate;
+        candidate.text = std::move(match.text);
+        candidate.ui_flags = kCandidateUiPrediction | kCandidateUiLearned;
+        results.push_back(std::move(candidate));
+    }
+    return results;
+}
+
 std::wstring CandidateLearning::ReorderLoaded(
     std::wstring_view reading,
     std::vector<ConversionCandidate>& candidates,

@@ -148,6 +148,15 @@ Java_com_manpukuichiro_commonime_NativeEngine_execute(JNIEnv* env, jobject, jlon
             if (learning) learning->ReorderCached(reading, e.preview, context);
             e.preview = e.converter.Suggest(reading, std::move(e.preview), romaji, !romaji.empty(), context);
             KanaKanjiConverter::PromoteLiteralKatakana(reading, e.preview);
+            if (learning && reading.size() >= 2 && reading.size() <= 10) {
+                auto learned_preds = learning->PredictPrefixCached(reading, 2);
+                std::size_t insert_at = (std::min)(e.preview.size(), std::size_t{2});
+                for (auto& pred : learned_preds) {
+                    if (std::ranges::find(e.preview, pred.text, &ConversionCandidate::text) == e.preview.end()) {
+                        e.preview.insert(e.preview.begin() + static_cast<std::ptrdiff_t>(insert_at++), std::move(pred));
+                    }
+                }
+            }
             break;
         case 1:
             if (e.preview_reading != reading || e.preview_context != context || e.preview_romaji != romaji) e.preview.clear();
@@ -215,6 +224,15 @@ Java_com_manpukuichiro_commonime_NativeEngine_execute(JNIEnv* env, jobject, jlon
             if (learning) learning->ReorderCached(reading, e.preview, context);
             e.preview = e.converter.Suggest(reading, std::move(e.preview), romaji, !romaji.empty(), context);
             KanaKanjiConverter::PromoteLiteralKatakana(reading, e.preview);
+            if (learning && reading.size() >= 2 && reading.size() <= 10) {
+                auto learned_preds = learning->PredictPrefixCached(reading, 2);
+                std::size_t insert_at = (std::min)(e.preview.size(), std::size_t{2});
+                for (auto& pred : learned_preds) {
+                    if (std::ranges::find(e.preview, pred.text, &ConversionCandidate::text) == e.preview.end()) {
+                        e.preview.insert(e.preview.begin() + static_cast<std::ptrdiff_t>(insert_at++), std::move(pred));
+                    }
+                }
+            }
             use_live_whole = true;
             break;
         case 21:

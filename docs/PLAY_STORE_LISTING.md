@@ -109,14 +109,12 @@ Android 11（API 30）以降
 
 ---
 
-## 4. リリースノート（v1.48）
+## 4. リリースノート（v1.49）
 
 ```
-日本語共通ライブ入力v1.48を公開しました。
-・複数文節の変換時に1文節目の別区切り候補（例：「ここで…」）を提示し、文節の誤区切りを1タップで修正できるように改善
-・候補バー幅を超える長文候補を1行に収まるよう自動で文字サイズ縮小（下限11.5sp）
-・未入力時のステータスバー（CI 日本語 LIVE・配列/片手切替）のオン／オフ設定を追加（既定オン）
-・設定画面の操作ガイド（日英）を拡充し、ライブ変換・数字変換・ユーザー辞書・物理キーボードの使い方を網羅
+日本語共通ライブ入力v1.49を公開しました。
+・2〜3文字の入力から「よろしくお願いします」「お疲れ様です」「ありがとうございます」「あけましておめでとうございます」などの定番フレーズを1タップで入力できる予測候補を追加
+・学習履歴（learning.bin）からの前方一致予測に対応し、よく使う語を2文字から素早く呼び出せるように改善（プライバシー保護・学習オフ時は自動停止）
 ```
 
 ---
@@ -195,11 +193,9 @@ Running entirely on your smartphone's CPU, these models re-rank candidates gener
 Android 11 (API 30) or later
 ```
 
-### Release notes（v1.48 / 500 chars max）
+### Release notes（v1.49 / 500 chars max）
 ```
-Japanese CommonIME v1.48:
-- Added alternative 1st-clause prefix candidates (e.g. ここで…) with particle-boundary context reset for one-tap clause repair
-- Added automatic bounded font-size shrinking (down to 11.5sp) so long full-sentence candidates fit cleanly on one line
-- Added a setting to show/hide the idle status bar (default ON)
-- Expanded the in-app Operation Guide (Japanese & English) covering live conversion, numbers, user dictionary, and hardware keyboards
+Japanese CommonIME v1.49:
+- Added 2–3 character common phrase predictions (everyday, business, and seasonal greetings) right after the top live-conversion candidate for one-tap completion
+- Added prefix prediction from on-device learning history so frequently used words appear after typing just 2 characters (automatically paused in private/password fields)
 ```

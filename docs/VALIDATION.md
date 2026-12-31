@@ -374,4 +374,10 @@
 - **操作ガイド拡充**：設定画面の「操作ガイド・このアプリについて」を日英とも4項目→8項目へ拡充。
 - **検証**：`assembleDebug testDebugUnitTest lintDebug` 成功（エラー・警告0）。
 
+## 1.49 定番フレーズ予測・学習履歴前方一致予測（2027-01-01、v1.48 / versionCode 49 からの更新）
+
+- **学習履歴からの前方一致予測**：`CandidateLearning::PredictPrefixCached` を追加し、`bridge.cpp`（`PREVIEW` / `LIVE_WHOLE`）で2〜10文字入力時に過去の明示学習語から最大2件を `kCandidateUiPrediction | kCandidateUiLearned` として1位・カタカナの直後へ提示（`private_mode` 時は完全停止）。
+- **定番フレーズ予測**：`CommonPhrasePredictions` を追加し、挨拶・お礼・お詫び・ビジネス定番・年末年始／季節表現・短文返信など約60フレーズを2〜10文字の前方一致で最大2件提示（単体テスト `CommonPhrasePredictionsTest` 追加）。ライブ変換の先頭候補を崩さずに1タップ確定が可能。
+- **検証**：`assembleDebug testDebugUnitTest lintDebug` 成功（エラー・警告0）、実機 Pixel 10 への更新インストール確認済み。
+
 
