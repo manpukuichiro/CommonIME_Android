@@ -47,6 +47,11 @@ constexpr auto kQwertyReplacementPenalties = [] {
 }();
 
 [[nodiscard]] std::int64_t QwertyReplacementPenalty(wchar_t from, wchar_t to) noexcept {
+    // Smartphone Japanese QWERTY places '-' right next to 'l' and below 'p'.
+    if ((from == L'-' && (to == L'l' || to == L'p')) ||
+        (to == L'-' && (from == L'l' || from == L'p'))) {
+        return 4000;
+    }
     if (from < L'a' || from > L'z' || to < L'a' || to > L'z') return 0;
     return kQwertyReplacementPenalties[from - L'a'][to - L'a'];
 }
@@ -296,18 +301,26 @@ std::wstring RomajiComposer::CorrectionInput() const {
 }
 
 bool RomajiComposer::CanCorrectRomaji(bool finalize) const {
-    if (raw_input_.size() < 5 || raw_input_.size() > 64 ||
+    if (raw_input_.size() < 4 || raw_input_.size() > 64 ||
         !std::ranges::all_of(raw_input_, [](wchar_t character) {
             return (character >= L'a' && character <= L'z') || character == L'-' ||
                    character == L'\'' || character == kCommittedN;
         })) {
         return false;
     }
+    const auto rendered = Render(finalize);
+    const bool has_unconverted_ascii = std::ranges::any_of(rendered, [](wchar_t character) {
+        return character >= L'a' && character <= L'z';
+    });
+    // Allow 4-key smartphone QWERTY typo correction (e.g. htio→ひと, kyiu→きょう)
+    // only when unconverted ASCII letters clearly signal a romaji typo.
+    if (raw_input_.size() < 5 && !has_unconverted_ascii) {
+        return false;
+    }
     if (!finalize) {
-        const auto current = CurrentText();
-        std::size_t start = current.size();
-        while (start != 0 && current[start - 1] >= L'a' && current[start - 1] <= L'z') --start;
-        const auto suffix = std::wstring_view(current).substr(start);
+        std::size_t start = rendered.size();
+        while (start != 0 && rendered[start - 1] >= L'a' && rendered[start - 1] <= L'z') --start;
+        const auto suffix = std::wstring_view(rendered).substr(start);
         // A valid unfinished syllable is not evidence of a typing error.
         if (suffix == L"n" || (!suffix.empty() && CouldBecomeMapping(suffix))) return false;
     }
@@ -321,12 +334,16 @@ std::unordered_map<std::wstring, std::int64_t> RomajiComposer::CorrectionReading
     if (!original.CanCorrectRomaji(finalize)) return {};
     const auto& raw = original.raw_input_;
     const auto unchanged = original.Render(finalize);
+    const bool has_unconverted_ascii = std::ranges::any_of(unchanged, [](wchar_t character) {
+        return character >= L'a' && character <= L'z';
+    });
+    const std::size_t min_reading_length = has_unconverted_ascii ? 2 : 3;
     std::unordered_map<std::wstring, std::int64_t> readings;
     const auto add = [&](std::wstring spelling, std::int64_t penalty) {
         RomajiComposer corrected;
         corrected.raw_input_ = std::move(spelling);
         auto reading = corrected.Render(finalize);
-        if (reading == unchanged || reading.size() < 3 || reading.size() > 24 ||
+        if (reading == unchanged || reading.size() < min_reading_length || reading.size() > 24 ||
             !std::ranges::all_of(reading, [](wchar_t character) {
                 return (character >= L'ぁ' && character <= L'ゖ') || character == L'ー';
             })) return;
@@ -349,7 +366,9 @@ std::unordered_map<std::wstring, std::int64_t> RomajiComposer::CorrectionReading
             raw[position] != raw[position + 1]) {
             spelling = raw;
             std::swap(spelling[position], spelling[position + 1]);
-            add(std::move(spelling), 6000);
+            // Two-thumb mobile QWERTY transpositions (e.g. nihogno→にほんご, htio→ひと)
+            // are as common as adjacent-key slips.
+            add(std::move(spelling), 4000);
         }
     }
     constexpr std::wstring_view alphabet = L"abcdefghijklmnopqrstuvwxyz-'";

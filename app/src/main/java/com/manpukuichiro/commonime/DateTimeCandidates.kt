@@ -105,6 +105,173 @@ object DateTimeCandidates {
         }
     }
 
+    private val fullYearMonthDayRegex = Regex("^([0-9]{4})ねん([0-9]{1,2})がつ([0-9]{1,2})(?:にち|か)$")
+    private val fullYearMonthRegex = Regex("^([0-9]{4})ねん([0-9]{1,2})がつ$")
+    private val monthDayNumRegex = Regex("^([0-9]{1,2})がつ([0-9]{1,2})(?:にち|か)$")
+    private val monthDayWordRegex = Regex("^([0-9]{1,2})がつ(ついたち|ふつか|みっか|よっか|いつか|むいか|なのか|ようか|ここのか|とおか|はつか)$")
+    private val hourHalfRegex = Regex("^([0-9]{1,2})じはん$")
+    private val hourMinuteRegex = Regex("^([0-9]{1,2})じ([0-9]{1,2})(?:ふん|ぷん)$")
+    private val hourOnlyRegex = Regex("^([0-9]{1,2})じ$")
+    private val numericCounterRegex = Regex("^([0-9]+(?:\\.[0-9]+)?)([ぁ-ゖー]+)$")
+
+    private val namedDays = mapOf(
+        "ついたち" to 1,
+        "ふつか" to 2,
+        "みっか" to 3,
+        "よっか" to 4,
+        "いつか" to 5,
+        "むいか" to 6,
+        "なのか" to 7,
+        "ようか" to 8,
+        "ここのか" to 9,
+        "とおか" to 10,
+        "はつか" to 20,
+    )
+
+    private val counterSuffixes: Map<String, List<String>> = mapOf(
+        "ねん" to listOf("年"),
+        "ねんかん" to listOf("年間"),
+        "かげつ" to listOf("ヶ月", "か月"),
+        "げつ" to listOf("ヶ月", "月"),
+        "しゅうかん" to listOf("週間"),
+        "にち" to listOf("日"),
+        "にちかん" to listOf("日間"),
+        "じかん" to listOf("時間"),
+        "ふん" to listOf("分"),
+        "ぷん" to listOf("分"),
+        "ふんかん" to listOf("分間"),
+        "ぷんかん" to listOf("分間"),
+        "びょう" to listOf("秒"),
+        "びょうかん" to listOf("秒間"),
+        "えん" to listOf("円"),
+        "まんえん" to listOf("万円"),
+        "どる" to listOf("ドル"),
+        "にん" to listOf("人"),
+        "めい" to listOf("名"),
+        "こ" to listOf("個"),
+        "ほん" to listOf("本"),
+        "ぽん" to listOf("本"),
+        "ぼん" to listOf("本"),
+        "まい" to listOf("枚"),
+        "さつ" to listOf("冊"),
+        "だい" to listOf("台"),
+        "かい" to listOf("回", "階"),
+        "がい" to listOf("階"),
+        "ばん" to listOf("番"),
+        "ぱーせんと" to listOf("%"),
+        "きろ" to listOf("km", "kg"),
+        "せんち" to listOf("cm"),
+        "みり" to listOf("mm"),
+        "めーとる" to listOf("m"),
+        "ぐらむ" to listOf("g"),
+        "りっとる" to listOf("L"),
+        "さい" to listOf("歳"),
+    )
+
+    private fun normalizeDigits(reading: String): String {
+        var changed = false
+        val sb = StringBuilder(reading.length)
+        for (ch in reading) {
+            if (ch in '０'..'９') {
+                sb.append(('0'.code + (ch.code - '０'.code)).toChar())
+                changed = true
+            } else if (ch == '．') {
+                sb.append('.')
+                changed = true
+            } else {
+                sb.append(ch)
+            }
+        }
+        return if (changed) sb.toString() else reading
+    }
+
+    /**
+     * Generates direct top-1 candidates for explicit numeric date, time, and counter readings
+     * such as `3がつ5か → 3月5日`, `15じはん → 15時半`, `30ぷん → 30分`, `500えん → 500円`.
+     */
+    fun numericCandidatesFor(reading: String): List<Candidate> {
+        if (reading.length < 2) return emptyList()
+        val first = reading[0]
+        if (first !in '0'..'9' && first !in '０'..'９') return emptyList()
+        val normalized = normalizeDigits(reading)
+
+        fullYearMonthDayRegex.matchEntire(normalized)?.let { m ->
+            val y = m.groupValues[1].toIntOrNull() ?: return emptyList()
+            val mo = m.groupValues[2].toIntOrNull() ?: return emptyList()
+            val d = m.groupValues[3].toIntOrNull() ?: return emptyList()
+            if (mo in 1..12 && d in 1..31) {
+                return listOf(
+                    dynamic("${y}年${mo}月${d}日"),
+                    dynamic(String.format(Locale.ROOT, "%04d/%02d/%02d", y, mo, d)),
+                )
+            }
+        }
+        fullYearMonthRegex.matchEntire(normalized)?.let { m ->
+            val y = m.groupValues[1].toIntOrNull() ?: return emptyList()
+            val mo = m.groupValues[2].toIntOrNull() ?: return emptyList()
+            if (mo in 1..12) {
+                return listOf(
+                    dynamic("${y}年${mo}月"),
+                    dynamic(String.format(Locale.ROOT, "%04d/%02d", y, mo)),
+                )
+            }
+        }
+        monthDayNumRegex.matchEntire(normalized)?.let { m ->
+            val mo = m.groupValues[1].toIntOrNull() ?: return emptyList()
+            val d = m.groupValues[2].toIntOrNull() ?: return emptyList()
+            if (mo in 1..12 && d in 1..31) {
+                return listOf(dynamic("${mo}月${d}日"), dynamic("${mo}/${d}"))
+            }
+        }
+        monthDayWordRegex.matchEntire(normalized)?.let { m ->
+            val mo = m.groupValues[1].toIntOrNull() ?: return emptyList()
+            val d = namedDays[m.groupValues[2]] ?: return emptyList()
+            if (mo in 1..12) {
+                return listOf(dynamic("${mo}月${d}日"), dynamic("${mo}/${d}"))
+            }
+        }
+        hourHalfRegex.matchEntire(normalized)?.let { m ->
+            val h = m.groupValues[1].toIntOrNull() ?: return emptyList()
+            if (h in 0..29) {
+                return listOf(
+                    dynamic("${h}時半"),
+                    dynamic(String.format(Locale.ROOT, "%d:30", h)),
+                )
+            }
+        }
+        hourMinuteRegex.matchEntire(normalized)?.let { m ->
+            val h = m.groupValues[1].toIntOrNull() ?: return emptyList()
+            val min = m.groupValues[2].toIntOrNull() ?: return emptyList()
+            if (h in 0..29 && min in 0..59) {
+                return listOf(
+                    dynamic("${h}時${min}分"),
+                    dynamic(String.format(Locale.ROOT, "%d:%02d", h, min)),
+                )
+            }
+        }
+        hourOnlyRegex.matchEntire(normalized)?.let { m ->
+            val h = m.groupValues[1].toIntOrNull() ?: return emptyList()
+            if (h in 0..29) {
+                return listOf(
+                    dynamic("${h}時"),
+                    dynamic(String.format(Locale.ROOT, "%d:00", h)),
+                )
+            }
+        }
+        numericCounterRegex.matchEntire(normalized)?.let { m ->
+            val number = m.groupValues[1]
+            val suffix = m.groupValues[2]
+            if (suffix == "がつ") {
+                val mo = number.toIntOrNull()
+                if (mo != null && mo in 1..12) return listOf(dynamic("${mo}月"))
+                return emptyList()
+            }
+            val units = counterSuffixes[suffix] ?: return emptyList()
+            return units.map { unit -> dynamic("$number$unit") }
+        }
+        return emptyList()
+    }
+
     /**
      * Inserts dynamic date/time candidates right after the top choice so normal
      * top-1 words (e.g. 今日, 今) stay intact while dates remain immediately tappable.
@@ -114,6 +281,11 @@ object DateTimeCandidates {
         base: List<Candidate>,
         now: LocalDateTime = LocalDateTime.now(),
     ): List<Candidate> {
+        val numericList = numericCandidatesFor(reading)
+        if (numericList.isNotEmpty()) {
+            val numericTexts = numericList.mapTo(HashSet()) { it.text }
+            return numericList + base.filterNot { it.text in numericTexts }
+        }
         val dynamicList = candidatesFor(reading, now)
         if (dynamicList.isEmpty()) return base
         val existing = base.mapTo(HashSet()) { it.text }

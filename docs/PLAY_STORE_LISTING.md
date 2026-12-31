@@ -109,13 +109,15 @@ Android 11（API 30）以降
 
 ---
 
-## 4. リリースノート（v1.45）
+## 4. リリースノート（v1.46）
 
 ```
-日本語共通ライブ入力v1.45を公開しました。
-・ブラウザの検索バー（アドレスバー）に入り直した際に英語モードへ勝手に切り替わってしまう不具合を修正
-・ユーザー辞書画面にインポート対応形式（TSV / Gboard ZIP / JSON）の説明を追加
-・設定画面からの表示言語切替（自動／日本語／English）に対応
+日本語共通ライブ入力v1.46を公開しました。
+・ハードネガティブ再蒸留により第2段Transformerリランカーの変換精度を向上
+・F6 / F7・候補欄「あ」「ア」で確定した語（2〜16文字のかな）の学習に対応
+・「3がつ5か → 3月5日」「15じはん → 15時半」「30ぷん → 30分」「500えん → 500円」など数字＋日付・時刻・助数詞の動的変換を拡充
+・スマホQWERTY配列での隣接誤打（長音キー含む）および順逆転・4文字ローマ字の打ち間違い補正を強化
+・改行をまたぐ際の変換文脈取得を統一し、改行直後の変換精度を改善
 ```
 
 ---
@@ -194,10 +196,12 @@ Running entirely on your smartphone's CPU, these models re-rank candidates gener
 Android 11 (API 30) or later
 ```
 
-### Release notes（v1.45 / 500 chars max）
+### Release notes（v1.46 / 500 chars max）
 ```
-Japanese CommonIME v1.45:
-- Fixed an issue where re-entering a browser search/address bar unexpectedly switched the keyboard to English mode
-- Added supported import format hints (TSV / Gboard ZIP / JSON) to the User Dictionary dialog
-- Added English & Japanese UI language switching in settings
+Japanese CommonIME v1.46:
+- Improved conversion accuracy with a hard-negative re-distilled 2nd-stage Transformer reranker
+- Added learning support for hiragana/katakana commits via F6 / F7 and the あ / ア buttons (2–16 kana)
+- Expanded numeric date, time, and counter conversions (e.g. 3がつ5か → 3月5日, 15じはん → 15時半, 500えん → 500円)
+- Enhanced smartphone QWERTY typo correction (transpositions, 4-char typos, and '-' key neighbors)
+- Unified line-scoped context extraction for more accurate conversion after line breaks
 ```

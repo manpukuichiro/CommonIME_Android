@@ -61,10 +61,10 @@
   },
   {
     "source": "assets\\commonime-transformer-reranker.bin",
-    "sha256": "FC698D180EAC4A20280EEB73E62F42B893FA651773DD4EDDDF8BEAE84CFB82A4",
-    "revision": "4d5a971",
+    "sha256": "B5EC86E06EDB5AA3E9DDBAE3AD60BCC3360E56DDDE34DB744C87EC456F5352CF",
+    "revision": "c49e182",
     "hash_format": "file bytes",
-    "note": "llm-jp-3-1.8b distilled int8 Tiny Transformer Encoder 2nd-stage reranker (CMTR v1, ~1.0MB) bundled uncompressed for zero-copy APK asset mapping"
+    "note": "llm-jp-3-1.8b hard-negative re-distilled int8 Tiny Transformer Encoder 2nd-stage reranker (CMTR v1, ~3.16MB, vocab=4096, d=256, L=4) bundled uncompressed for zero-copy APK asset mapping"
   },
   {
     "source": "assets\\commonime-reranker.bin",

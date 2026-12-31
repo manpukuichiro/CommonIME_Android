@@ -41,4 +41,27 @@ class DateTimeCandidatesTest {
         assertEquals("2026年12月29日", merged[1].text)
         assertTrue("キョウ" in merged.map { it.text })
     }
+
+    @Test
+    fun generatesNumericDateTimeAndCounterCandidates() {
+        assertEquals(listOf("3月5日", "3/5"), DateTimeCandidates.numericCandidatesFor("3がつ5か").map { it.text })
+        assertEquals(listOf("4月1日", "4/1"), DateTimeCandidates.numericCandidatesFor("4がつついたち").map { it.text })
+        assertEquals(listOf("2026年12月31日", "2026/12/31"), DateTimeCandidates.numericCandidatesFor("2026ねん12がつ31にち").map { it.text })
+        assertEquals(listOf("15時半", "15:30"), DateTimeCandidates.numericCandidatesFor("15じはん").map { it.text })
+        assertEquals(listOf("12時30分", "12:30"), DateTimeCandidates.numericCandidatesFor("12じ30ぷん").map { it.text })
+        assertEquals(listOf("9時5分", "9:05"), DateTimeCandidates.numericCandidatesFor("9じ5ふん").map { it.text })
+        assertEquals(listOf("30分"), DateTimeCandidates.numericCandidatesFor("30ぷん").map { it.text })
+        assertEquals(listOf("500円"), DateTimeCandidates.numericCandidatesFor("500えん").map { it.text })
+        assertEquals(listOf("3ヶ月", "3か月"), DateTimeCandidates.numericCandidatesFor("３かげつ").map { it.text })
+        assertEquals(listOf("1年間"), DateTimeCandidates.numericCandidatesFor("1ねんかん").map { it.text })
+        assertTrue(DateTimeCandidates.numericCandidatesFor("13がつ").isEmpty())
+        assertTrue(DateTimeCandidates.numericCandidatesFor("20じ75ふん").isEmpty())
+    }
+
+    @Test
+    fun numericCandidatesTakeTopSlotAndDeduplicateBase() {
+        val base = listOf(Candidate("15じはん", 0, ""), Candidate("15時半", 0, ""))
+        val merged = DateTimeCandidates.mergeCandidates("15じはん", base, fixedNow)
+        assertEquals(listOf("15時半", "15:30", "15じはん"), merged.map { it.text })
+    }
 }

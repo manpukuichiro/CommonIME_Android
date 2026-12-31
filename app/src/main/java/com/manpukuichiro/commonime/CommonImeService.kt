@@ -198,6 +198,13 @@ class CommonImeService : InputMethodService() {
         private const val EARLY_CORRECTION_SLOT = 1
         /** Right after the top candidate and the literal katakana, so it is never scrolled off. */
         private const val PREFIX_SLOT = 2
+        /** Cap F6/F7 and あ/ア script-commit learning to 2..16 kana characters (no punctuation/symbols). */
+        private const val MIN_SCRIPT_LEARN_LENGTH = 2
+        private const val MAX_SCRIPT_LEARN_LENGTH = 16
+
+        internal fun isLearnableScriptReading(reading: String): Boolean =
+            reading.length in MIN_SCRIPT_LEARN_LENGTH..MAX_SCRIPT_LEARN_LENGTH &&
+                reading.all { it in 'ぁ'..'ゖ' || it in 'ァ'..'ヶ' || it == 'ー' }
     }
 
     override fun onCreate() {
@@ -766,6 +773,16 @@ class CommonImeService : InputMethodService() {
         renderState()
     }
 
+    private fun currentLineBeforeCursor(
+        ic: android.view.inputmethod.InputConnection? = currentInputConnection,
+        maxChars: Int = 128,
+        privacy: Boolean = privateMode,
+    ): String = if (privacy) "" else ic?.getTextBeforeCursor(maxChars, 0)
+        ?.toString()
+        ?.substringAfterLast('\n')
+        ?.substringAfterLast('\r')
+        .orEmpty()
+
     /** Suggest likely next words for the text just committed; only ranks, never stores it. */
     private fun suggestNext() {
         nextWords = emptyList()
@@ -774,7 +791,7 @@ class CommonImeService : InputMethodService() {
             !preferences.getBoolean("next_word", true)
         ) return
         val ic = currentInputConnection ?: return
-        val context = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+        val context = currentLineBeforeCursor(ic, maxChars = 64)
         if (context.isBlank()) return
         val token = ++generation
         val anchor = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 1 }, 0)
@@ -862,11 +879,11 @@ class CommonImeService : InputMethodService() {
             return
         }
         val useRomaji = forceRomaji || japaneseQwerty
-        if (reading.isEmpty()) preceding = if (privateMode) "" else ic.getTextBeforeCursor(128, 0)?.toString()?.substringAfterLast('\n')?.substringAfterLast('\r').orEmpty()
+        if (reading.isEmpty()) preceding = currentLineBeforeCursor(ic)
         // Keep conversion work bounded, committing the existing reading before continuing.
         if (reading.length >= 96) {
             commit(suggestAfter = false)
-            preceding = if (privateMode) "" else ic.getTextBeforeCursor(128, 0)?.toString()?.substringAfterLast('\n')?.substringAfterLast('\r').orEmpty()
+            preceding = currentLineBeforeCursor(ic)
         }
         if (liveActive) {
             liveEditing = false
@@ -1249,7 +1266,7 @@ class CommonImeService : InputMethodService() {
         }
         reset()
         if (remainder.isNotEmpty()) {
-            preceding = if (privacy) "" else ic.getTextBeforeCursor(128, 0)?.toString()?.substringAfterLast('\n')?.substringAfterLast('\r').orEmpty()
+            preceding = currentLineBeforeCursor(ic, privacy = privacy)
             composition.restore(remainder)
             updateLiveReading(forceConvert = false)
         }
@@ -1269,7 +1286,7 @@ class CommonImeService : InputMethodService() {
             return
         }
         reset()
-        preceding = if (privateMode) "" else ic.getTextBeforeCursor(128, 0)?.toString()?.substringAfterLast('\n')?.substringAfterLast('\r').orEmpty()
+        preceding = currentLineBeforeCursor(ic)
         composition.restore(rest)
         updateLiveReading(forceConvert = true)
         ic.endBatchEdit()
@@ -1503,7 +1520,7 @@ class CommonImeService : InputMethodService() {
         }
         reset()
         if (remainder.isNotEmpty()) {
-            preceding = if (privateMode) "" else ic.getTextBeforeCursor(128, 0)?.toString().orEmpty()
+            preceding = currentLineBeforeCursor(ic)
             composition.restore(remainder)
             updateReading()
         }
@@ -1524,7 +1541,7 @@ class CommonImeService : InputMethodService() {
             return
         }
         reset()
-        preceding = if (privateMode) "" else ic.getTextBeforeCursor(128, 0)?.toString().orEmpty()
+        preceding = currentLineBeforeCursor(ic)
         composition.restore(rest, restCursor)
         updateReading()
         ic.endBatchEdit()
@@ -1583,7 +1600,7 @@ class CommonImeService : InputMethodService() {
                     if (ic.getTextBeforeCursor(committedText.length, 0)?.toString() == committedText) {
                         ic.beginBatchEdit()
                         ic.deleteSurroundingText(committedText.length, 0)
-                        preceding = if (privateMode) "" else ic.getTextBeforeCursor(128, 0)?.toString()?.substringAfterLast('\n')?.substringAfterLast('\r').orEmpty()
+                        preceding = currentLineBeforeCursor(ic)
                         composition.restore(savedReading)
                         liveEditing = true
                         liveSegmented = true
@@ -1649,10 +1666,22 @@ class CommonImeService : InputMethodService() {
         val finalized = composition.finalized
         if (finalized.isEmpty()) return
         val converted = if (katakana) KanaInput.toKatakana(finalized) else KanaInput.toHiragana(finalized)
+        val privacy = privateMode
+        val joined = joinedPart?.takeIf { finalized == joinedRest }
         ic.beginBatchEdit()
         if (!ic.commitText(converted, 1)) {
             ic.endBatchEdit()
             return
+        }
+        if (!privacy && isLearnableScriptReading(finalized)) {
+            worker.execute {
+                val native = nativeEngine()
+                native.run(NativeEngine.LEARN_JOINED, finalized, converted, privateMode = false)
+                if (joined != null) {
+                    val (partReading, partText) = joined
+                    native.run(NativeEngine.LEARN_JOINED, partReading + finalized, partText + converted, privateMode = false)
+                }
+            }
         }
         reset()
         ic.endBatchEdit()
@@ -2153,20 +2182,32 @@ class CommonImeService : InputMethodService() {
         } else emptyList()
         val userTexts = HashSet<String>(exactTexts).apply { prefixUser.forEach { add(it.text) } }
         val baseWithoutUser = indexedBase.filterNot { it.candidate.text in userTexts }
-        val existingTexts = HashSet<String>(userTexts).apply { baseWithoutUser.forEach { add(it.candidate.text) } }
+        val numericDates = DateTimeCandidates.numericCandidatesFor(sourceReading).filterNot { it.text in userTexts }
+        val numericTexts = numericDates.mapTo(HashSet()) { it.text }
+        val baseWithoutDynamic = if (numericTexts.isEmpty()) baseWithoutUser else baseWithoutUser.filterNot { it.candidate.text in numericTexts }
+        val existingTexts = HashSet<String>(userTexts).apply {
+            numericTexts.forEach { add(it) }
+            baseWithoutDynamic.forEach { add(it.candidate.text) }
+        }
         val dynamicDates = DateTimeCandidates.candidatesFor(sourceReading).filterNot { it.text in existingTexts }
 
-        val merged = ArrayList<DisplayedCandidate>(exactUser.size + prefixUser.size + dynamicDates.size + baseWithoutUser.size)
+        val merged = ArrayList<DisplayedCandidate>(exactUser.size + prefixUser.size + numericDates.size + dynamicDates.size + baseWithoutDynamic.size)
         if (exactUser.isNotEmpty()) {
             exactUser.forEach { merged.add(DisplayedCandidate(it, -1)) }
             prefixUser.forEach { merged.add(DisplayedCandidate(it, -1)) }
+            numericDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
             dynamicDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
-            merged.addAll(baseWithoutUser)
-        } else if (baseWithoutUser.isNotEmpty()) {
-            merged.add(baseWithoutUser.first())
+            merged.addAll(baseWithoutDynamic)
+        } else if (numericDates.isNotEmpty()) {
+            numericDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
             prefixUser.forEach { merged.add(DisplayedCandidate(it, -1)) }
             dynamicDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
-            for (i in 1 until baseWithoutUser.size) merged.add(baseWithoutUser[i])
+            merged.addAll(baseWithoutDynamic)
+        } else if (baseWithoutDynamic.isNotEmpty()) {
+            merged.add(baseWithoutDynamic.first())
+            prefixUser.forEach { merged.add(DisplayedCandidate(it, -1)) }
+            dynamicDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
+            for (i in 1 until baseWithoutDynamic.size) merged.add(baseWithoutDynamic[i])
         } else {
             prefixUser.forEach { merged.add(DisplayedCandidate(it, -1)) }
             dynamicDates.forEach { merged.add(DisplayedCandidate(it, -1)) }
@@ -2207,7 +2248,7 @@ class CommonImeService : InputMethodService() {
             }
             reset()
             if (remainder.isNotEmpty()) {
-                preceding = if (privacy) "" else ic.getTextBeforeCursor(128, 0)?.toString()?.substringAfterLast('\n')?.substringAfterLast('\r').orEmpty()
+                preceding = currentLineBeforeCursor(ic, privacy = privacy)
                 composition.restore(remainder)
                 updateLiveReading(forceConvert = false)
             }
@@ -2231,7 +2272,7 @@ class CommonImeService : InputMethodService() {
         }
         reset()
         if (remainder.isNotEmpty()) {
-            preceding = if (privacy) "" else ic.getTextBeforeCursor(128, 0)?.toString().orEmpty()
+            preceding = currentLineBeforeCursor(ic, privacy = privacy)
             composition.restore(remainder)
             updateReading()
         }
