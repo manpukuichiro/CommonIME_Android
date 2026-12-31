@@ -113,11 +113,11 @@ Android 11（API 30）以降
 
 ```
 日本語共通ライブ入力v1.46を公開しました。
-・ハードネガティブ再蒸留により第2段Transformerリランカーの変換精度を向上
-・F6 / F7・候補欄「あ」「ア」で確定した語（2〜16文字のかな）の学習に対応
-・「3がつ5か → 3月5日」「15じはん → 15時半」「30ぷん → 30分」「500えん → 500円」など数字＋日付・時刻・助数詞の動的変換を拡充
-・スマホQWERTY配列での隣接誤打（長音キー含む）および順逆転・4文字ローマ字の打ち間違い補正を強化
-・改行をまたぐ際の変換文脈取得を統一し、改行直後の変換精度を改善
+・押し心地と立体感を高めたキートップデザイン＆「な」「f」「j」のホーム突起を追加
+・未入力バーに現在の言語（日本語/英語）・LIVE表示・配列/片手モードのワンタップ切替を追加
+・ライブ変換中の上端アクセントライン、候補種別表示（ユーザー辞書・学習済み・日時）、右端フェードを追加
+・再蒸留済み第2段Transformerリランカーへ更新し変換精度を向上
+・F6/F7・「あ」「ア」確定の学習（2〜16文字かな）、数字＋日付/時刻/助数詞の動的変換、スマホQWERTY誤打補正、改行直後の文脈取得を改善
 ```
 
 ---
@@ -199,9 +199,9 @@ Android 11 (API 30) or later
 ### Release notes（v1.46 / 500 chars max）
 ```
 Japanese CommonIME v1.46:
-- Improved conversion accuracy with a hard-negative re-distilled 2nd-stage Transformer reranker
-- Added learning support for hiragana/katakana commits via F6 / F7 and the あ / ア buttons (2–16 kana)
-- Expanded numeric date, time, and counter conversions (e.g. 3がつ5か → 3月5日, 15じはん → 15時半, 500えん → 500円)
-- Enhanced smartphone QWERTY typo correction (transpositions, 4-char typos, and '-' key neighbors)
-- Unified line-scoped context extraction for more accurate conversion after line breaks
+- Upgraded 3D tactile keycaps with deeper press travel and homing bars on な / f / j
+- Added idle status bar showing Japanese/English & LIVE badge with one-tap Flick/QWERTY and one-handed chips
+- Added live-conversion top accent line, candidate role highlights, and right-edge scroll fade
+- Updated hard-negative re-distilled Transformer reranker for higher accuracy
+- Added F6/F7 & あ/ア learning, numeric date/time/counter conversion, and improved QWERTY typo repair
 ```
