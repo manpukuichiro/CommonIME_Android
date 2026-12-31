@@ -2,6 +2,7 @@
 
 完全オフラインで動作するAndroid向け日本語入力アプリ（IME）です。インターネット通信権限（`INTERNET`）を持たず、変換辞書・統計言語モデル・端末内軽量ニューラル／Transformerリランカー・学習データのすべてが端末内だけで完結します。
 
+- Google Play：https://play.google.com/store/apps/details?id=com.manpukuichiro.commonime
 - プライバシーポリシー：[docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) / https://scrapbox.io/manpukuichiro/Privacy_Policy_of_Japanese_CommonIME
 - ウェブサイト：https://scrapbox.io/manpukuichiro/
 
