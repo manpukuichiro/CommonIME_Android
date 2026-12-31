@@ -1,9 +1,13 @@
 package com.manpukuichiro.commonime
 
 import android.content.Context
+import android.text.Layout
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
+import android.widget.TextView
+import kotlin.math.abs
 
 /** A continuous single row, or two rows filled in ranking order that scroll and snap by page. */
 class CandidateStrip(
@@ -25,6 +29,24 @@ class CandidateStrip(
             var right = pageWidth
             for(i in 0 until childCount) {
                 val child = getChildAt(i)
+                if (child is TextView && pageWidth > 1) {
+                    val available = (pageWidth - child.paddingLeft - child.paddingRight).toFloat()
+                    if (available > 0f) {
+                        val basePx = TypedValue.applyDimension(
+                            TypedValue.COMPLEX_UNIT_SP,
+                            BASE_TEXT_SP,
+                            resources.displayMetrics,
+                        )
+                        if (abs(child.textSize - basePx) > 0.1f) {
+                            child.setTextSize(TypedValue.COMPLEX_UNIT_SP, BASE_TEXT_SP)
+                        }
+                        val desired = Layout.getDesiredWidth(child.text, child.paint)
+                        val fittedSp = fittedTextSp(desired, available)
+                        if (fittedSp < BASE_TEXT_SP) {
+                            child.setTextSize(TypedValue.COMPLEX_UNIT_SP, fittedSp)
+                        }
+                    }
+                }
                 child.measure(MeasureSpec.makeMeasureSpec(pageWidth, MeasureSpec.AT_MOST),
                     MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY))
                 if(rowCount == 2 && x > 0 && x + child.measuredWidth > pageWidth) {
@@ -105,5 +127,21 @@ class CandidateStrip(
             flung = false
         }
         return handled
+    }
+
+    companion object {
+        const val BASE_TEXT_SP = 15.5f
+        const val MIN_TEXT_SP = 11.5f
+
+        /** Shrinks oversized single-line candidate labels smoothly down to [minSp] to fit [availableWidthPx]. */
+        fun fittedTextSp(
+            desiredWidthPx: Float,
+            availableWidthPx: Float,
+            baseSp: Float = BASE_TEXT_SP,
+            minSp: Float = MIN_TEXT_SP,
+        ): Float {
+            if (availableWidthPx <= 0f || desiredWidthPx <= availableWidthPx) return baseSp
+            return (baseSp * (availableWidthPx / desiredWidthPx)).coerceIn(minSp, baseSp)
+        }
     }
 }

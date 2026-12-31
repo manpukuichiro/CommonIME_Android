@@ -366,4 +366,12 @@
 - **自動確定の既定値変更**：ライブ変換の「句点・長文で自動確定」（`live_auto_commit`）のデフォルト値を `false`（オフ）へ変更。
 - **検証**：`assembleDebug testDebugUnitTest lintDebug` 成功（エラー・警告0）。
 
+## 1.48 文節別区切り候補・長文候補縮小・操作ガイド拡充（2027-01-01、v1.47 / versionCode 48 からの更新）
+
+- **複数文節の別区切り先頭候補**：`KanaKanjiConverter::PrefixCandidates` に 5〜36 文字の複数文節向け Stage B を追加し、1文節目の別区切り候補（例：`ここではきものをぬいでください` に対する `ここで…`）を提示。`CommonImeService` の `commitPrefixLive` / `commitPrefix` では助詞終わりで確定した際に直前文脈をリセットし、残りの読みを新しい文節先頭（`履物を脱いでください`）として1タップ再変換できるように改善。実機 Pixel 10 で動作確認済み。
+- **長文候補の文字サイズ自動縮小**：`CandidateStrip` で候補バー幅を超える長文候補のみ `15.5sp → 下限 11.5sp` で自動縮小し、超長文は `…` へフォールバック（単体テスト `CandidateStripTest` 追加）。
+- **未入力ステータスバー設定**：設定画面に「未入力時のステータスバーを表示」（`idle_brand_bar`、既定オン）を追加し、IME側へ即時反映。
+- **操作ガイド拡充**：設定画面の「操作ガイド・このアプリについて」を日英とも4項目→8項目へ拡充。
+- **検証**：`assembleDebug testDebugUnitTest lintDebug` 成功（エラー・警告0）。
+
 

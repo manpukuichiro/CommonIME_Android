@@ -105,6 +105,7 @@ class CommonImeService : InputMethodService() {
     private var oneHandedMode = OneHandedMode.OFF
     private var hapticEnabled = true
     private var qwertyNumberRow = true
+    private var idleBrandBarEnabled = true
     private var lastResetEpoch = 0L
     // At most one preview runs; keys typed meanwhile collapse into one follow-up.
     private var previewRunning = false
@@ -169,6 +170,9 @@ class CommonImeService : InputMethodService() {
                 renderKeys()
                 renderState()
             }
+        } else if (key == KeyboardLayoutPrefs.PREF_IDLE_BRAND_BAR) {
+            idleBrandBarEnabled = KeyboardLayoutPrefs.idleBrandBarEnabled(prefs)
+            renderState()
         } else if (key == KeyboardLayoutPrefs.PREF_LEARNING_RESET_EPOCH) {
             syncLearningReset()
         } else if (key == "early_corrections") {
@@ -224,6 +228,7 @@ class CommonImeService : InputMethodService() {
         oneHandedMode = KeyboardLayoutPrefs.oneHanded(preferences)
         hapticEnabled = KeyboardLayoutPrefs.hapticEnabled(preferences)
         qwertyNumberRow = KeyboardLayoutPrefs.qwertyNumberRow(preferences)
+        idleBrandBarEnabled = KeyboardLayoutPrefs.idleBrandBarEnabled(preferences)
         lastResetEpoch = preferences.getLong(KeyboardLayoutPrefs.PREF_LEARNING_RESET_EPOCH, 0L)
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         preloadEngine()
@@ -772,6 +777,7 @@ class CommonImeService : InputMethodService() {
         oneHandedMode = nextOneHanded
         hapticEnabled = nextHaptic
         qwertyNumberRow = KeyboardLayoutPrefs.qwertyNumberRow(preferences)
+        idleBrandBarEnabled = KeyboardLayoutPrefs.idleBrandBarEnabled(preferences)
         syncLearningReset()
         val next = KeyboardStyle.palette(this)
         if (lastDark != next.isDark) {
@@ -1424,7 +1430,8 @@ class CommonImeService : InputMethodService() {
             return
         }
         reset()
-        preceding = currentLineBeforeCursor(ic)
+        val endsWithClauseParticle = candidate.text.lastOrNull()?.let { it in "はがをにでとものへて" } == true
+        preceding = if (endsWithClauseParticle) "" else currentLineBeforeCursor(ic)
         composition.restore(rest)
         updateLiveReading(forceConvert = true)
         ic.endBatchEdit()
@@ -1679,7 +1686,8 @@ class CommonImeService : InputMethodService() {
             return
         }
         reset()
-        preceding = currentLineBeforeCursor(ic)
+        val endsWithClauseParticle = candidate.text.lastOrNull()?.let { it in "はがをにでとものへて" } == true
+        preceding = if (endsWithClauseParticle) "" else currentLineBeforeCursor(ic)
         composition.restore(rest, restCursor)
         updateReading()
         ic.endBatchEdit()
@@ -2369,8 +2377,14 @@ class CommonImeService : InputMethodService() {
         val first = merged.firstOrNull()?.candidate ?: return merged
         if (first.flags and (NativeEngine.FLAG_LEARNED or NativeEngine.FLAG_USER_DICT) != 0) return merged
         val top = first.text
+        val firstSeg = state?.segments?.firstOrNull()
         val extra = prefixCandidates.filter { part ->
-            !top.startsWith(part.text) && merged.none { it.candidate.text == part.text && it.candidate.flags and 128 == 0 }
+            val sameFirstClause = if (firstSeg != null && (state?.segments?.size ?: 0) >= 2) {
+                part.text == firstSeg.text && part.correctedReading.length == firstSeg.readingEnd - firstSeg.readingStart
+            } else {
+                top.startsWith(part.text)
+            }
+            !sameFirstClause && merged.none { it.candidate.text == part.text && it.candidate.flags and 128 == 0 }
         }
         if (extra.isEmpty()) return merged
         val at = minOf(PREFIX_SLOT, merged.size)
@@ -2517,7 +2531,7 @@ class CommonImeService : InputMethodService() {
             keyboardHeader?.background = headerBackground(liveAccent = liveAccent)
         }
         val showCandidates = mode == "あ" && !password && (reading.isNotEmpty() || showingNext)
-        val showIdleBrand = reading.isEmpty() && !showingNext && !compactHardwareBar && mode != "絵文字"
+        val showIdleBrand = idleBrandBarEnabled && reading.isEmpty() && !showingNext && !compactHardwareBar && mode != "絵文字"
         candidates?.visibility = if (showCandidates) View.VISIBLE else View.GONE
         idleBrandBar?.visibility = if (showIdleBrand) View.VISIBLE else View.GONE
         if (showIdleBrand) updateIdleBrandBar()

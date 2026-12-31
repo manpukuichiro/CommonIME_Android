@@ -140,6 +140,14 @@ class MainActivity : AppCompatActivity() {
             })
             addView(cardDivider())
             addView(buildSwitchRow(
+                title = getString(R.string.setting_idle_brand_bar_title),
+                subtitle = getString(R.string.setting_idle_brand_bar_subtitle),
+                checked = KeyboardLayoutPrefs.idleBrandBarEnabled(prefs),
+            ) { checked ->
+                prefs.edit().putBoolean(KeyboardLayoutPrefs.PREF_IDLE_BRAND_BAR, checked).apply()
+            })
+            addView(cardDivider())
+            addView(buildSwitchRow(
                 title = getString(R.string.setting_flick_guide_title),
                 subtitle = getString(R.string.setting_flick_guide_subtitle),
                 checked = prefs.getBoolean("flick_guide", true),
@@ -305,7 +313,15 @@ class MainActivity : AppCompatActivity() {
             addView(cardDivider())
             addView(buildTipRow(getString(R.string.tip_switch_badge), getString(R.string.tip_switch_desc)))
             addView(cardDivider())
+            addView(buildTipRow(getString(R.string.tip_live_badge), getString(R.string.tip_live_desc)))
+            addView(cardDivider())
             addView(buildTipRow(getString(R.string.tip_convert_badge), getString(R.string.tip_convert_desc)))
+            addView(cardDivider())
+            addView(buildTipRow(getString(R.string.tip_datetime_badge), getString(R.string.tip_datetime_desc)))
+            addView(cardDivider())
+            addView(buildTipRow(getString(R.string.tip_user_dict_badge), getString(R.string.tip_user_dict_desc)))
+            addView(cardDivider())
+            addView(buildTipRow(getString(R.string.tip_hardware_badge), getString(R.string.tip_hardware_desc)))
             addView(cardDivider())
             addView(buildTipRow(getString(R.string.tip_emoji_badge), getString(R.string.tip_emoji_desc)))
             addView(cardDivider())

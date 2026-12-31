@@ -39,6 +39,7 @@ object KeyboardLayoutPrefs {
     const val PREF_ONE_HANDED = "one_handed_mode"
     const val PREF_HAPTIC = "haptic_feedback"
     const val PREF_QWERTY_NUMBER_ROW = "qwerty_number_row"
+    const val PREF_IDLE_BRAND_BAR = "idle_brand_bar"
     const val PREF_LEARNING_RESET_EPOCH = "learning_reset_epoch"
     const val ONE_HANDED_WIDTH_RATIO = 0.84f
 
@@ -51,6 +52,8 @@ object KeyboardLayoutPrefs {
     fun hapticEnabled(prefs: SharedPreferences): Boolean = prefs.getBoolean(PREF_HAPTIC, true)
 
     fun qwertyNumberRow(prefs: SharedPreferences): Boolean = prefs.getBoolean(PREF_QWERTY_NUMBER_ROW, true)
+
+    fun idleBrandBarEnabled(prefs: SharedPreferences): Boolean = prefs.getBoolean(PREF_IDLE_BRAND_BAR, true)
 
     fun scaledDp(baseDp: Int, height: KeyboardHeight, landscape: Boolean): Int {
         val scale = if (landscape) height.landscapeScale else height.portraitScale

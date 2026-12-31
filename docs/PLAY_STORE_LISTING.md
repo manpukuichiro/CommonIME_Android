@@ -109,12 +109,14 @@ Android 11（API 30）以降
 
 ---
 
-## 4. リリースノート（v1.47）
+## 4. リリースノート（v1.48）
 
 ```
-日本語共通ライブ入力v1.47を公開しました。
-・第2段TransformerリランカーをARM64 NEON SIMD・4トークン同時処理・スコアキャッシュ等で最適化し、変換レスポンスを大幅に高速化
-・ライブ変換の「句点・長文で自動確定」を初期設定オフに変更（設定画面からいつでもオンにできます）
+日本語共通ライブ入力v1.48を公開しました。
+・複数文節の変換時に1文節目の別区切り候補（例：「ここで…」）を提示し、文節の誤区切りを1タップで修正できるように改善
+・候補バー幅を超える長文候補を1行に収まるよう自動で文字サイズ縮小（下限11.5sp）
+・未入力時のステータスバー（CI 日本語 LIVE・配列/片手切替）のオン／オフ設定を追加（既定オン）
+・設定画面の操作ガイド（日英）を拡充し、ライブ変換・数字変換・ユーザー辞書・物理キーボードの使い方を網羅
 ```
 
 ---
@@ -193,9 +195,11 @@ Running entirely on your smartphone's CPU, these models re-rank candidates gener
 Android 11 (API 30) or later
 ```
 
-### Release notes（v1.47 / 500 chars max）
+### Release notes（v1.48 / 500 chars max）
 ```
-Japanese CommonIME v1.47:
-- Significantly accelerated conversion responsiveness by optimizing the 2nd-stage Transformer reranker with ARM64 NEON SIMD, 4-token batching, score caching, and -O3
-- Changed "Auto-commit on punctuation & long text" in live conversion to OFF by default (can be enabled anytime in settings)
+Japanese CommonIME v1.48:
+- Added alternative 1st-clause prefix candidates (e.g. ここで…) with particle-boundary context reset for one-tap clause repair
+- Added automatic bounded font-size shrinking (down to 11.5sp) so long full-sentence candidates fit cleanly on one line
+- Added a setting to show/hide the idle status bar (default ON)
+- Expanded the in-app Operation Guide (Japanese & English) covering live conversion, numbers, user dictionary, and hardware keyboards
 ```

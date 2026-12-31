@@ -4274,10 +4274,11 @@ std::vector<ConversionCandidate> KanaKanjiConverter::PredictContinuation(
 
 std::vector<ConversionCandidate> KanaKanjiConverter::PrefixCandidates(
     std::wstring_view reading, std::wstring_view preceding_context, std::size_t maximum_candidates) const {
-    constexpr std::size_t kMaximumPrefixReading = 12;
+    constexpr std::size_t kMaximumCompoundPrefixReading = 12;
+    constexpr std::size_t kMaximumClausePrefixReading = 36;
     constexpr std::size_t kMaximumDroppedSuffix = 6;
     constexpr std::size_t kPrefixWordSearch = 5;
-    if (!IsReady() || maximum_candidates == 0 || reading.size() < 3 || reading.size() > kMaximumPrefixReading ||
+    if (!IsReady() || maximum_candidates == 0 || reading.size() < 3 || reading.size() > kMaximumClausePrefixReading ||
         !std::ranges::all_of(reading, [](wchar_t character) {
             return (character >= L'ぁ' && character <= L'ゖ') || character == L'ー';
         })) {
@@ -4296,34 +4297,84 @@ std::vector<ConversionCandidate> KanaKanjiConverter::PrefixCandidates(
     if (!whole.empty() && is_exact_word(reading, whole.front())) return {};
     constexpr std::wstring_view cannot_start = L"ぁぃぅぇぉっゃゅょゎんー";
     std::vector<ConversionCandidate> results;
-    // Longest first: the longest word at the start is the likeliest intended unit.
-    for (std::size_t length = reading.size() - 1;
-         length >= 2 && length + kMaximumDroppedSuffix >= reading.size() &&
-         results.size() < maximum_candidates;
-         --length) {
-        if (cannot_start.find(reading[length]) != std::wstring_view::npos) continue;
-        const std::wstring_view prefix = reading.substr(0, length);
-        const auto prefix_exact = Lookup(prefix);
-        const auto prefix_katakana = HiraganaToKatakana(prefix);
-        const bool has_non_kana_exact = std::ranges::any_of(prefix_exact, [&](const DictionaryCandidate& entry) {
-            return entry.text != prefix && entry.text != prefix_katakana;
-        });
-        if (!has_non_kana_exact) continue;
-        // The best dictionary word spelled exactly by the prefix, among the top few.
-        auto converted = Convert(prefix, preceding_context);
-        const auto word = std::ranges::find_if(converted, [&](const ConversionCandidate& candidate) {
-            // Plain kana or katakana of the prefix adds nothing over typing it.
-            return is_exact_word(prefix, candidate) && candidate.text != prefix &&
-                   candidate.text != HiraganaToKatakana(prefix);
-        });
-        if (word == converted.end() || word - converted.begin() >= static_cast<std::ptrdiff_t>(kPrefixWordSearch) ||
-            std::ranges::find(results, word->text, &ConversionCandidate::text) != results.end()) {
-            continue;
+    // Stage A: for short compound readings (3..12 chars, e.g. ひだかや → 日高…),
+    // suggest the longest exact non-kana dictionary word at the start.
+    if (reading.size() <= kMaximumCompoundPrefixReading) {
+        for (std::size_t length = reading.size() - 1;
+             length >= 2 && length + kMaximumDroppedSuffix >= reading.size() &&
+             results.size() < maximum_candidates;
+             --length) {
+            if (cannot_start.find(reading[length]) != std::wstring_view::npos) continue;
+            const std::wstring_view prefix = reading.substr(0, length);
+            const auto prefix_exact = Lookup(prefix);
+            const auto prefix_katakana = HiraganaToKatakana(prefix);
+            const bool has_non_kana_exact = std::ranges::any_of(prefix_exact, [&](const DictionaryCandidate& entry) {
+                return entry.text != prefix && entry.text != prefix_katakana;
+            });
+            if (!has_non_kana_exact) continue;
+            // The best dictionary word spelled exactly by the prefix, among the top few.
+            auto converted = Convert(prefix, preceding_context);
+            const auto word = std::ranges::find_if(converted, [&](const ConversionCandidate& candidate) {
+                // Plain kana or katakana of the prefix adds nothing over typing it.
+                return is_exact_word(prefix, candidate) && candidate.text != prefix &&
+                       candidate.text != HiraganaToKatakana(prefix);
+            });
+            if (word == converted.end() || word - converted.begin() >= static_cast<std::ptrdiff_t>(kPrefixWordSearch) ||
+                std::ranges::find(results, word->text, &ConversionCandidate::text) != results.end()) {
+                continue;
+            }
+            ConversionCandidate candidate = std::move(*word);
+            candidate.ui_flags = kCandidateUiPrefix;
+            candidate.corrected_reading = std::wstring(prefix);
+            results.push_back(std::move(candidate));
         }
-        ConversionCandidate candidate = std::move(*word);
-        candidate.ui_flags = kCandidateUiPrefix;
-        candidate.corrected_reading = std::wstring(prefix);
-        results.push_back(std::move(candidate));
+    }
+
+    // Stage B: for multi-clause readings (5..36 chars, e.g. ここではきものをぬいでください),
+    // suggest an alternative 1st-clause boundary (e.g. ここで…) so phone users can fix
+    // clause mis-segmentation in one tap without entering segment-editing mode.
+    if (results.size() < maximum_candidates && reading.size() >= 5) {
+        const auto segments = SegmentReading(reading, preceding_context);
+        if (segments.size() >= 2 && !segments.front().text.empty()) {
+            const std::size_t first_len = segments.front().length;
+            const std::wstring& first_text = segments.front().text;
+            const std::size_t max_alt_len = (std::min)(reading.size() - 2, std::size_t{8});
+            constexpr std::wstring_view clause_particles = L"はがをにでとものへて";
+
+            // Probe lengths closest to the current 1st-clause boundary first (-1, +1, -2, +2, ...).
+            std::vector<std::size_t> probe_lengths;
+            for (std::size_t delta = 1; delta <= max_alt_len; ++delta) {
+                if (first_len > delta && first_len - delta >= 2 && first_len - delta <= max_alt_len) {
+                    probe_lengths.push_back(first_len - delta);
+                }
+                if (first_len + delta >= 2 && first_len + delta <= max_alt_len) {
+                    probe_lengths.push_back(first_len + delta);
+                }
+            }
+            for (const std::size_t length : probe_lengths) {
+                if (results.size() >= maximum_candidates) break;
+                if (cannot_start.find(reading[length]) != std::wstring_view::npos) continue;
+                const std::wstring_view prefix = reading.substr(0, length);
+                const bool ends_with_particle = clause_particles.find(prefix.back()) != std::wstring_view::npos;
+                bool plausible = ends_with_particle;
+                if (!plausible) {
+                    const auto exact = Lookup(prefix);
+                    const auto kata = HiraganaToKatakana(prefix);
+                    plausible = std::ranges::any_of(exact, [&](const DictionaryCandidate& entry) {
+                        return entry.text != prefix && entry.text != kata;
+                    });
+                }
+                if (!plausible) continue;
+                auto converted = Convert(prefix, preceding_context);
+                if (converted.empty()) continue;
+                ConversionCandidate best = std::move(converted.front());
+                if (best.text.empty() || best.text == first_text) continue;
+                if (std::ranges::find(results, best.text, &ConversionCandidate::text) != results.end()) continue;
+                best.ui_flags = kCandidateUiPrefix;
+                best.corrected_reading = std::wstring(prefix);
+                results.push_back(std::move(best));
+            }
+        }
     }
     return results;
 }
