@@ -8,9 +8,9 @@ Google Play Consoleにそのまま貼り付けて使える掲載文・設定値�
 
 ### アプリ名（30文字以内）
 ```
-日本語共通ライブ入力
+日本語共通ライブ入力 - ライブ変換・オフラインIME
 ```
-（補助案：`日本語共通ライブ入力 - オフラインIME` / 18文字）
+（26文字）
 
 ### 簡単な説明（80文字以内）
 ```
@@ -133,9 +133,9 @@ Play Consoleへそのままアップロードできる素材を`store_assets/`�
 
 ### App name（30 chars max）
 ```
-Japanese CommonIME
+Japanese CommonIME - Offline
 ```
-（Alternative: `Japanese CommonIME - Offline` / 28 chars）
+（28 chars）
 
 ### Short description（80 chars max）
 ```
