@@ -360,4 +360,10 @@
   - キートップの立体ベベル（`2.8dp → 4.2dp`）・押下沈み込み（`72% → 78%`）・押下時内側シャドウを強化し、「な」「f」「j」キーにホームポジション突起を追加。
 - **検証**：`assembleDebug testDebugUnitTest lintDebug` 成功（エラー・警告0）。
 
+## 1.47 Transformerリランカー高速化・自動確定デフォルトオフ（2026-12-31、v1.46 / versionCode 47 からの更新）
+
+- **Transformerリランカー高速化**：`TransformerReranker.cpp` に ARM64 NEON SIMD（`vfmaq_f32`）＋4トークン同時バッチ処理（`LinearQBatch4`）＋NEONアテンション内積／加重和＋`thread_local` 再利用バッファ＋128件スコアキャッシュを導入し、`CMakeLists.txt` を `-O3` 最適化へ引き上げ。実機 Pixel 10 上で `ConversionIntegrationTest` 29件が 9.75 秒で完了し、打鍵レスポンスを大幅に改善。
+- **自動確定の既定値変更**：ライブ変換の「句点・長文で自動確定」（`live_auto_commit`）のデフォルト値を `false`（オフ）へ変更。
+- **検証**：`assembleDebug testDebugUnitTest lintDebug` 成功（エラー・警告0）。
+
 

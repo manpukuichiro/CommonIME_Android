@@ -46,7 +46,7 @@ class CommonImeService : InputMethodService() {
     private var converting = false
     private var busy = false
     private var liveConversion = true
-    private var liveAutoCommit = true
+    private var liveAutoCommit = false
     private var liveSpeed = LiveSpeed.NORMAL
     private val liveActive get() = liveConversion && mode == "あ" && !password
     private var liveConvertedReading = ""
@@ -145,7 +145,7 @@ class CommonImeService : InputMethodService() {
             liveConversion = prefs.getBoolean(key, true)
             renderState()
         } else if (key == "live_auto_commit") {
-            liveAutoCommit = prefs.getBoolean(key, true)
+            liveAutoCommit = prefs.getBoolean(key, false)
         } else if (key == LiveSpeed.PREF_KEY) {
             liveSpeed = LiveSpeed.fromPref(prefs.getString(key, LiveSpeed.NORMAL.prefValue))
         } else if (key == KeyboardLayoutPrefs.PREF_HEIGHT) {
@@ -218,7 +218,7 @@ class CommonImeService : InputMethodService() {
         palette = KeyboardStyle.palette(this)
         lastDark = palette.isDark
         liveConversion = preferences.getBoolean("live_conversion", true)
-        liveAutoCommit = preferences.getBoolean("live_auto_commit", true)
+        liveAutoCommit = preferences.getBoolean("live_auto_commit", false)
         liveSpeed = LiveSpeed.fromPref(preferences.getString(LiveSpeed.PREF_KEY, LiveSpeed.NORMAL.prefValue))
         keyboardHeight = KeyboardLayoutPrefs.height(preferences)
         oneHandedMode = KeyboardLayoutPrefs.oneHanded(preferences)
@@ -743,7 +743,7 @@ class CommonImeService : InputMethodService() {
         shift.reset()
         japaneseLayout = preferences.getString("japanese_layout", "flick") ?: "flick"
         liveConversion = preferences.getBoolean("live_conversion", true)
-        liveAutoCommit = preferences.getBoolean("live_auto_commit", true)
+        liveAutoCommit = preferences.getBoolean("live_auto_commit", false)
         liveSpeed = LiveSpeed.fromPref(preferences.getString(LiveSpeed.PREF_KEY, LiveSpeed.NORMAL.prefValue))
         renderKeys()
         renderState()
@@ -763,7 +763,7 @@ class CommonImeService : InputMethodService() {
             commit()
             liveConversion = live
         }
-        liveAutoCommit = preferences.getBoolean("live_auto_commit", true)
+        liveAutoCommit = preferences.getBoolean("live_auto_commit", false)
         liveSpeed = LiveSpeed.fromPref(preferences.getString(LiveSpeed.PREF_KEY, LiveSpeed.NORMAL.prefValue))
         keyboardHeight = KeyboardLayoutPrefs.height(preferences)
         val nextOneHanded = KeyboardLayoutPrefs.oneHanded(preferences)

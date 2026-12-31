@@ -1,8 +1,14 @@
 #include "TransformerReranker.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
+#include <string>
+
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 
 namespace commonime {
 
@@ -70,10 +76,10 @@ struct BinaryReader {
 };
 
 void LayerNorm(
-    const float* input,
-    const float* weight,
-    const float* bias,
-    float* output,
+    const float* __restrict input,
+    const float* __restrict weight,
+    const float* __restrict bias,
+    float* __restrict output,
     std::uint32_t dim) noexcept {
     float mean = 0.0F;
     for (std::uint32_t i = 0; i < dim; ++i) {
@@ -94,21 +100,239 @@ void LayerNorm(
     }
 }
 
-void LinearQ(
-    const float* input,
-    const float* scales,
-    const std::int8_t* qdata,
-    const float* bias,
-    float* output,
+#if defined(__aarch64__)
+
+void LinearQSingle(
+    const float* __restrict input,
+    const float* __restrict scales,
+    const std::int8_t* __restrict qdata,
+    const float* __restrict bias,
+    float* __restrict output,
+    std::uint32_t rows,
+    std::uint32_t cols) noexcept {
+    const std::uint32_t vec_end = cols & ~15u;
+    for (std::uint32_t r = 0; r < rows; ++r) {
+        const std::int8_t* __restrict row_q = qdata + static_cast<std::size_t>(r) * cols;
+        float32x4_t acc0 = vdupq_n_f32(0.0F);
+        float32x4_t acc1 = vdupq_n_f32(0.0F);
+        for (std::uint32_t c = 0; c < vec_end; c += 16) {
+            const int8x16_t q16 = vld1q_s8(row_q + c);
+            const int16x8_t q_lo = vmovl_s8(vget_low_s8(q16));
+            const int16x8_t q_hi = vmovl_s8(vget_high_s8(q16));
+            const float32x4_t w0 = vcvtq_f32_s32(vmovl_s16(vget_low_s16(q_lo)));
+            const float32x4_t w1 = vcvtq_f32_s32(vmovl_s16(vget_high_s16(q_lo)));
+            const float32x4_t w2 = vcvtq_f32_s32(vmovl_s16(vget_low_s16(q_hi)));
+            const float32x4_t w3 = vcvtq_f32_s32(vmovl_s16(vget_high_s16(q_hi)));
+            acc0 = vfmaq_f32(acc0, vld1q_f32(input + c), w0);
+            acc1 = vfmaq_f32(acc1, vld1q_f32(input + c + 4), w1);
+            acc0 = vfmaq_f32(acc0, vld1q_f32(input + c + 8), w2);
+            acc1 = vfmaq_f32(acc1, vld1q_f32(input + c + 12), w3);
+        }
+        float acc = vaddvq_f32(vaddq_f32(acc0, acc1));
+        for (std::uint32_t c = vec_end; c < cols; ++c) {
+            acc += input[c] * static_cast<float>(row_q[c]);
+        }
+        output[r] = acc * scales[r] + bias[r];
+    }
+}
+
+void LinearQBatch4(
+    const float* __restrict in0,
+    const float* __restrict in1,
+    const float* __restrict in2,
+    const float* __restrict in3,
+    const float* __restrict scales,
+    const std::int8_t* __restrict qdata,
+    const float* __restrict bias,
+    float* __restrict out0,
+    float* __restrict out1,
+    float* __restrict out2,
+    float* __restrict out3,
+    std::uint32_t rows,
+    std::uint32_t cols) noexcept {
+    const std::uint32_t vec_end = cols & ~15u;
+    for (std::uint32_t r = 0; r < rows; ++r) {
+        const std::int8_t* __restrict row_q = qdata + static_cast<std::size_t>(r) * cols;
+        float32x4_t acc0 = vdupq_n_f32(0.0F);
+        float32x4_t acc1 = vdupq_n_f32(0.0F);
+        float32x4_t acc2 = vdupq_n_f32(0.0F);
+        float32x4_t acc3 = vdupq_n_f32(0.0F);
+        for (std::uint32_t c = 0; c < vec_end; c += 16) {
+            const int8x16_t q16 = vld1q_s8(row_q + c);
+            const int16x8_t q_lo = vmovl_s8(vget_low_s8(q16));
+            const int16x8_t q_hi = vmovl_s8(vget_high_s8(q16));
+            const float32x4_t w0 = vcvtq_f32_s32(vmovl_s16(vget_low_s16(q_lo)));
+            const float32x4_t w1 = vcvtq_f32_s32(vmovl_s16(vget_high_s16(q_lo)));
+            const float32x4_t w2 = vcvtq_f32_s32(vmovl_s16(vget_low_s16(q_hi)));
+            const float32x4_t w3 = vcvtq_f32_s32(vmovl_s16(vget_high_s16(q_hi)));
+
+            acc0 = vfmaq_f32(acc0, vld1q_f32(in0 + c), w0);
+            acc1 = vfmaq_f32(acc1, vld1q_f32(in1 + c), w0);
+            acc2 = vfmaq_f32(acc2, vld1q_f32(in2 + c), w0);
+            acc3 = vfmaq_f32(acc3, vld1q_f32(in3 + c), w0);
+
+            acc0 = vfmaq_f32(acc0, vld1q_f32(in0 + c + 4), w1);
+            acc1 = vfmaq_f32(acc1, vld1q_f32(in1 + c + 4), w1);
+            acc2 = vfmaq_f32(acc2, vld1q_f32(in2 + c + 4), w1);
+            acc3 = vfmaq_f32(acc3, vld1q_f32(in3 + c + 4), w1);
+
+            acc0 = vfmaq_f32(acc0, vld1q_f32(in0 + c + 8), w2);
+            acc1 = vfmaq_f32(acc1, vld1q_f32(in1 + c + 8), w2);
+            acc2 = vfmaq_f32(acc2, vld1q_f32(in2 + c + 8), w2);
+            acc3 = vfmaq_f32(acc3, vld1q_f32(in3 + c + 8), w2);
+
+            acc0 = vfmaq_f32(acc0, vld1q_f32(in0 + c + 12), w3);
+            acc1 = vfmaq_f32(acc1, vld1q_f32(in1 + c + 12), w3);
+            acc2 = vfmaq_f32(acc2, vld1q_f32(in2 + c + 12), w3);
+            acc3 = vfmaq_f32(acc3, vld1q_f32(in3 + c + 12), w3);
+        }
+        float s0 = vaddvq_f32(acc0);
+        float s1 = vaddvq_f32(acc1);
+        float s2 = vaddvq_f32(acc2);
+        float s3 = vaddvq_f32(acc3);
+        for (std::uint32_t c = vec_end; c < cols; ++c) {
+            const float w = static_cast<float>(row_q[c]);
+            s0 += in0[c] * w;
+            s1 += in1[c] * w;
+            s2 += in2[c] * w;
+            s3 += in3[c] * w;
+        }
+        const float sc = scales[r];
+        const float b = bias[r];
+        out0[r] = s0 * sc + b;
+        out1[r] = s1 * sc + b;
+        out2[r] = s2 * sc + b;
+        out3[r] = s3 * sc + b;
+    }
+}
+
+[[nodiscard]] float DotProduct(const float* __restrict a, const float* __restrict b, std::uint32_t dim) noexcept {
+    const std::uint32_t vec_end = dim & ~3u;
+    float32x4_t acc = vdupq_n_f32(0.0F);
+    for (std::uint32_t d = 0; d < vec_end; d += 4) {
+        acc = vfmaq_f32(acc, vld1q_f32(a + d), vld1q_f32(b + d));
+    }
+    float sum = vaddvq_f32(acc);
+    for (std::uint32_t d = vec_end; d < dim; ++d) {
+        sum += a[d] * b[d];
+    }
+    return sum;
+}
+
+void Axpy(float* __restrict dst, const float* __restrict src, float weight, std::uint32_t dim) noexcept {
+    const std::uint32_t vec_end = dim & ~3u;
+    for (std::uint32_t d = 0; d < vec_end; d += 4) {
+        vst1q_f32(dst + d, vfmaq_n_f32(vld1q_f32(dst + d), vld1q_f32(src + d), weight));
+    }
+    for (std::uint32_t d = vec_end; d < dim; ++d) {
+        dst[d] += weight * src[d];
+    }
+}
+
+#else
+
+void LinearQSingle(
+    const float* __restrict input,
+    const float* __restrict scales,
+    const std::int8_t* __restrict qdata,
+    const float* __restrict bias,
+    float* __restrict output,
     std::uint32_t rows,
     std::uint32_t cols) noexcept {
     for (std::uint32_t r = 0; r < rows; ++r) {
-        const std::int8_t* row_q = qdata + static_cast<std::size_t>(r) * cols;
+        const std::int8_t* __restrict row_q = qdata + static_cast<std::size_t>(r) * cols;
         float acc = 0.0F;
         for (std::uint32_t c = 0; c < cols; ++c) {
             acc += input[c] * static_cast<float>(row_q[c]);
         }
         output[r] = acc * scales[r] + bias[r];
+    }
+}
+
+void LinearQBatch4(
+    const float* __restrict in0,
+    const float* __restrict in1,
+    const float* __restrict in2,
+    const float* __restrict in3,
+    const float* __restrict scales,
+    const std::int8_t* __restrict qdata,
+    const float* __restrict bias,
+    float* __restrict out0,
+    float* __restrict out1,
+    float* __restrict out2,
+    float* __restrict out3,
+    std::uint32_t rows,
+    std::uint32_t cols) noexcept {
+    for (std::uint32_t r = 0; r < rows; ++r) {
+        const std::int8_t* __restrict row_q = qdata + static_cast<std::size_t>(r) * cols;
+        float s0 = 0.0F, s1 = 0.0F, s2 = 0.0F, s3 = 0.0F;
+        for (std::uint32_t c = 0; c < cols; ++c) {
+            const float w = static_cast<float>(row_q[c]);
+            s0 += in0[c] * w;
+            s1 += in1[c] * w;
+            s2 += in2[c] * w;
+            s3 += in3[c] * w;
+        }
+        const float sc = scales[r];
+        const float b = bias[r];
+        out0[r] = s0 * sc + b;
+        out1[r] = s1 * sc + b;
+        out2[r] = s2 * sc + b;
+        out3[r] = s3 * sc + b;
+    }
+}
+
+[[nodiscard]] float DotProduct(const float* __restrict a, const float* __restrict b, std::uint32_t dim) noexcept {
+    float sum = 0.0F;
+    for (std::uint32_t d = 0; d < dim; ++d) {
+        sum += a[d] * b[d];
+    }
+    return sum;
+}
+
+void Axpy(float* __restrict dst, const float* __restrict src, float weight, std::uint32_t dim) noexcept {
+    for (std::uint32_t d = 0; d < dim; ++d) {
+        dst[d] += weight * src[d];
+    }
+}
+
+#endif
+
+void LinearQSequence(
+    const float* __restrict input,
+    std::uint32_t seq_len,
+    const float* __restrict scales,
+    const std::int8_t* __restrict qdata,
+    const float* __restrict bias,
+    float* __restrict output,
+    std::uint32_t rows,
+    std::uint32_t cols) noexcept {
+    std::uint32_t t = 0;
+    for (; t + 4 <= seq_len; t += 4) {
+        LinearQBatch4(
+            input + static_cast<std::size_t>(t) * cols,
+            input + static_cast<std::size_t>(t + 1) * cols,
+            input + static_cast<std::size_t>(t + 2) * cols,
+            input + static_cast<std::size_t>(t + 3) * cols,
+            scales,
+            qdata,
+            bias,
+            output + static_cast<std::size_t>(t) * rows,
+            output + static_cast<std::size_t>(t + 1) * rows,
+            output + static_cast<std::size_t>(t + 2) * rows,
+            output + static_cast<std::size_t>(t + 3) * rows,
+            rows,
+            cols);
+    }
+    for (; t < seq_len; ++t) {
+        LinearQSingle(
+            input + static_cast<std::size_t>(t) * cols,
+            scales,
+            qdata,
+            bias,
+            output + static_cast<std::size_t>(t) * rows,
+            rows,
+            cols);
     }
 }
 
@@ -118,10 +342,44 @@ void LinearQ(
     return 0.5F * x * (1.0F + std::tanh(inner));
 }
 
+struct ScoreCacheEntry {
+    std::uint64_t generation = 0;
+    std::wstring context;
+    std::wstring candidate;
+    float score = 0.0F;
+};
+
+struct InferenceScratch {
+    std::vector<float> x;
+    std::vector<float> norm_buf;
+    std::vector<float> qkv;
+    std::vector<float> attn_out;
+    std::vector<float> ff_buf;
+    std::vector<float> proj_buf;
+    std::vector<float> cand_mean;
+    std::vector<float> scores;
+    std::array<ScoreCacheEntry, 128> cache;
+};
+
+[[nodiscard]] std::size_t HashPair(std::wstring_view a, std::wstring_view b) noexcept {
+    std::size_t h = 1469598103934665603ULL;
+    for (const wchar_t ch : a) {
+        h ^= static_cast<std::size_t>(ch);
+        h *= 1099511628211ULL;
+    }
+    h ^= 0x9E3779B97F4A7C15ULL;
+    for (const wchar_t ch : b) {
+        h ^= static_cast<std::size_t>(ch);
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
 }  // namespace
 
 bool TransformerReranker::Reset(std::span<const std::byte> data) noexcept {
     ready_ = false;
+    ++generation_;
     blocks_.clear();
     char_to_id_.clear();
 
@@ -226,15 +484,25 @@ float TransformerReranker::Score(
         return 0.0F;
     }
 
+    const std::size_t ctx_len = (std::min)(left_context.size(), kMaxContextChars);
+    const std::wstring_view ctx_tail = left_context.substr(left_context.size() - ctx_len);
+
+    thread_local InferenceScratch scratch;
+    const std::size_t cache_slot = HashPair(ctx_tail, candidate_surface) & (scratch.cache.size() - 1);
+    ScoreCacheEntry& cached = scratch.cache[cache_slot];
+    if (cached.generation == generation_ &&
+        cached.context == ctx_tail &&
+        cached.candidate == candidate_surface) {
+        return cached.score;
+    }
+
     // Encode [CLS] ctx_tail [SEP] cand [SEP] up to max_seq_len_
     std::uint16_t ids[256];
     std::uint32_t seq_len = 0;
     ids[seq_len++] = kClsId;
 
-    const std::size_t ctx_len = (std::min)(left_context.size(), kMaxContextChars);
-    const std::size_t ctx_start = left_context.size() - ctx_len;
-    for (std::size_t i = 0; i < ctx_len && seq_len + 3 < max_seq_len_; ++i) {
-        const auto cp = static_cast<std::uint32_t>(left_context[ctx_start + i]);
+    for (std::size_t i = 0; i < ctx_tail.size() && seq_len + 3 < max_seq_len_; ++i) {
+        const auto cp = static_cast<std::uint32_t>(ctx_tail[i]);
         ids[seq_len++] = cp <= 0xFFFFu ? char_to_id_[cp] : kUnkId;
     }
     ids[seq_len++] = kSepId;
@@ -259,13 +527,25 @@ float TransformerReranker::Score(
     const float inv_sqrt_dh = 1.0F / std::sqrt(static_cast<float>(Dh));
 
     try {
-        std::vector<float> x(static_cast<std::size_t>(seq_len) * D);
-        std::vector<float> norm_buf(static_cast<std::size_t>(seq_len) * D);
-        std::vector<float> qkv(static_cast<std::size_t>(seq_len) * 3 * D);
-        std::vector<float> attn_out(static_cast<std::size_t>(seq_len) * D);
-        std::vector<float> proj_buf(D);
-        std::vector<float> ff_buf(d_ff_);
-        std::vector<float> scores(seq_len);
+        const std::size_t seq_d = static_cast<std::size_t>(seq_len) * D;
+        const std::size_t seq_ff = static_cast<std::size_t>(seq_len) * d_ff_;
+        if (scratch.x.size() < seq_d) scratch.x.resize(seq_d);
+        if (scratch.norm_buf.size() < seq_d) scratch.norm_buf.resize(seq_d);
+        if (scratch.qkv.size() < seq_d * 3) scratch.qkv.resize(seq_d * 3);
+        if (scratch.attn_out.size() < seq_d) scratch.attn_out.resize(seq_d);
+        if (scratch.ff_buf.size() < seq_ff) scratch.ff_buf.resize(seq_ff);
+        if (scratch.proj_buf.size() < D) scratch.proj_buf.resize(D);
+        if (scratch.cand_mean.size() < D) scratch.cand_mean.resize(D);
+        if (scratch.scores.size() < seq_len) scratch.scores.resize(seq_len);
+
+        float* __restrict x = scratch.x.data();
+        float* __restrict norm_buf = scratch.norm_buf.data();
+        float* __restrict qkv = scratch.qkv.data();
+        float* __restrict attn_out = scratch.attn_out.data();
+        float* __restrict ff_buf = scratch.ff_buf.data();
+        float* __restrict proj_buf = scratch.proj_buf.data();
+        float* __restrict cand_mean = scratch.cand_mean.data();
+        float* __restrict scores = scratch.scores.data();
 
         // Token + positional embedding lookup
         for (std::uint32_t t = 0; t < seq_len; ++t) {
@@ -273,7 +553,7 @@ float TransformerReranker::Score(
             const float scale = token_emb_.scales[tok];
             const std::int8_t* qrow = token_emb_.data + static_cast<std::size_t>(tok) * D;
             const float* prow = pos_emb_.data() + static_cast<std::size_t>(t) * D;
-            float* dst = x.data() + static_cast<std::size_t>(t) * D;
+            float* dst = x + static_cast<std::size_t>(t) * D;
             for (std::uint32_t c = 0; c < D; ++c) {
                 dst[c] = static_cast<float>(qrow[c]) * scale + prow[c];
             }
@@ -282,38 +562,35 @@ float TransformerReranker::Score(
         for (std::uint32_t layer = 0; layer < n_layers_; ++layer) {
             const BlockView& b = blocks_[layer];
 
-            // Pre-LN + QKV projection
+            // Pre-LN1 across sequence + batched QKV projection
             for (std::uint32_t t = 0; t < seq_len; ++t) {
                 LayerNorm(
-                    x.data() + static_cast<std::size_t>(t) * D,
+                    x + static_cast<std::size_t>(t) * D,
                     b.ln1_w.data(),
                     b.ln1_b.data(),
-                    norm_buf.data() + static_cast<std::size_t>(t) * D,
-                    D);
-                LinearQ(
-                    norm_buf.data() + static_cast<std::size_t>(t) * D,
-                    b.qkv_w.scales.data(),
-                    b.qkv_w.data,
-                    b.qkv_b.data(),
-                    qkv.data() + static_cast<std::size_t>(t) * 3 * D,
-                    3 * D,
+                    norm_buf + static_cast<std::size_t>(t) * D,
                     D);
             }
+            LinearQSequence(
+                norm_buf,
+                seq_len,
+                b.qkv_w.scales.data(),
+                b.qkv_w.data,
+                b.qkv_b.data(),
+                qkv,
+                3 * D,
+                D);
 
             // Multi-head self-attention
-            std::fill(attn_out.begin(), attn_out.end(), 0.0F);
+            std::fill_n(attn_out, seq_d, 0.0F);
             for (std::uint32_t h = 0; h < H; ++h) {
                 const std::uint32_t h_off = h * Dh;
                 for (std::uint32_t i = 0; i < seq_len; ++i) {
-                    const float* qi = qkv.data() + static_cast<std::size_t>(i) * 3 * D + h_off;
+                    const float* qi = qkv + static_cast<std::size_t>(i) * 3 * D + h_off;
                     float max_s = -1.0e30F;
                     for (std::uint32_t j = 0; j < seq_len; ++j) {
-                        const float* kj = qkv.data() + static_cast<std::size_t>(j) * 3 * D + D + h_off;
-                        float dot = 0.0F;
-                        for (std::uint32_t d = 0; d < Dh; ++d) {
-                            dot += qi[d] * kj[d];
-                        }
-                        const float s = dot * inv_sqrt_dh;
+                        const float* kj = qkv + static_cast<std::size_t>(j) * 3 * D + D + h_off;
+                        const float s = DotProduct(qi, kj, Dh) * inv_sqrt_dh;
                         scores[j] = s;
                         if (s > max_s) {
                             max_s = s;
@@ -325,67 +602,73 @@ float TransformerReranker::Score(
                         sum_exp += scores[j];
                     }
                     const float inv_sum = 1.0F / sum_exp;
-                    float* out_i = attn_out.data() + static_cast<std::size_t>(i) * D + h_off;
+                    float* out_i = attn_out + static_cast<std::size_t>(i) * D + h_off;
                     for (std::uint32_t j = 0; j < seq_len; ++j) {
                         const float w = scores[j] * inv_sum;
-                        const float* vj = qkv.data() + static_cast<std::size_t>(j) * 3 * D + 2 * D + h_off;
-                        for (std::uint32_t d = 0; d < Dh; ++d) {
-                            out_i[d] += w * vj[d];
-                        }
+                        const float* vj = qkv + static_cast<std::size_t>(j) * 3 * D + 2 * D + h_off;
+                        Axpy(out_i, vj, w, Dh);
                     }
                 }
             }
 
-            // Output projection + residual + Pre-LN + FFN + residual
-            for (std::uint32_t t = 0; t < seq_len; ++t) {
-                float* xt = x.data() + static_cast<std::size_t>(t) * D;
-                LinearQ(
-                    attn_out.data() + static_cast<std::size_t>(t) * D,
-                    b.out_w.scales.data(),
-                    b.out_w.data,
-                    b.out_b.data(),
-                    proj_buf.data(),
-                    D,
-                    D);
-                for (std::uint32_t c = 0; c < D; ++c) {
-                    xt[c] += proj_buf[c];
-                }
+            // Batched output projection + residual add
+            LinearQSequence(
+                attn_out,
+                seq_len,
+                b.out_w.scales.data(),
+                b.out_w.data,
+                b.out_b.data(),
+                norm_buf,
+                D,
+                D);
+            for (std::size_t i = 0; i < seq_d; ++i) {
+                x[i] += norm_buf[i];
+            }
 
-                LayerNorm(xt, b.ln2_w.data(), b.ln2_b.data(), norm_buf.data(), D);
-                LinearQ(
-                    norm_buf.data(),
-                    b.ff1_w.scales.data(),
-                    b.ff1_w.data,
-                    b.ff1_b.data(),
-                    ff_buf.data(),
-                    d_ff_,
+            // Pre-LN2 across sequence + batched FFN (ff1 -> GELU -> ff2) + residual add
+            for (std::uint32_t t = 0; t < seq_len; ++t) {
+                LayerNorm(
+                    x + static_cast<std::size_t>(t) * D,
+                    b.ln2_w.data(),
+                    b.ln2_b.data(),
+                    norm_buf + static_cast<std::size_t>(t) * D,
                     D);
-                for (std::uint32_t c = 0; c < d_ff_; ++c) {
-                    ff_buf[c] = GeluTanh(ff_buf[c]);
-                }
-                LinearQ(
-                    ff_buf.data(),
-                    b.ff2_w.scales.data(),
-                    b.ff2_w.data,
-                    b.ff2_b.data(),
-                    proj_buf.data(),
-                    D,
-                    d_ff_);
-                for (std::uint32_t c = 0; c < D; ++c) {
-                    xt[c] += proj_buf[c];
-                }
+            }
+            LinearQSequence(
+                norm_buf,
+                seq_len,
+                b.ff1_w.scales.data(),
+                b.ff1_w.data,
+                b.ff1_b.data(),
+                ff_buf,
+                d_ff_,
+                D);
+            for (std::size_t i = 0; i < seq_ff; ++i) {
+                ff_buf[i] = GeluTanh(ff_buf[i]);
+            }
+            LinearQSequence(
+                ff_buf,
+                seq_len,
+                b.ff2_w.scales.data(),
+                b.ff2_w.data,
+                b.ff2_b.data(),
+                norm_buf,
+                D,
+                d_ff_);
+            for (std::size_t i = 0; i < seq_d; ++i) {
+                x[i] += norm_buf[i];
             }
         }
 
         // Final LayerNorm on [CLS] and candidate tokens
-        LayerNorm(x.data(), ln_final_w_.data(), ln_final_b_.data(), proj_buf.data(), D);
-        std::vector<float> cand_mean(D, 0.0F);
+        LayerNorm(x, ln_final_w_.data(), ln_final_b_.data(), proj_buf, D);
+        std::fill_n(cand_mean, D, 0.0F);
         for (std::uint32_t t = cand_start; t < cand_end; ++t) {
             LayerNorm(
-                x.data() + static_cast<std::size_t>(t) * D,
+                x + static_cast<std::size_t>(t) * D,
                 ln_final_w_.data(),
                 ln_final_b_.data(),
-                norm_buf.data(),
+                norm_buf,
                 D);
             for (std::uint32_t c = 0; c < D; ++c) {
                 cand_mean[c] += norm_buf[c];
@@ -400,6 +683,11 @@ float TransformerReranker::Score(
         for (std::uint32_t c = 0; c < D; ++c) {
             score += proj_buf[c] * score_w_[c] + cand_mean[c] * score_w_[D + c];
         }
+
+        cached.generation = generation_;
+        cached.context.assign(ctx_tail.data(), ctx_tail.size());
+        cached.candidate.assign(candidate_surface.data(), candidate_surface.size());
+        cached.score = score;
         return score;
     } catch (...) {
         return 0.0F;

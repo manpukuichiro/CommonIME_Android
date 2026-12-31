@@ -225,7 +225,7 @@ class MainActivity : AppCompatActivity() {
             val (acRow, acSwitch) = buildSwitchRowWithToggle(
                 title = getString(R.string.setting_live_auto_commit_title),
                 subtitle = getString(R.string.setting_live_auto_commit_subtitle),
-                checked = prefs.getBoolean("live_auto_commit", true),
+                checked = prefs.getBoolean("live_auto_commit", false),
             ) { checked ->
                 prefs.edit().putBoolean("live_auto_commit", checked).apply()
             }

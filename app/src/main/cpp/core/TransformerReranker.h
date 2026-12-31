@@ -58,6 +58,7 @@ private:
     };
 
     bool ready_ = false;
+    std::uint64_t generation_ = 0;
     std::uint32_t vocab_size_ = 0;
     std::uint32_t max_seq_len_ = 0;
     std::uint32_t d_model_ = 0;

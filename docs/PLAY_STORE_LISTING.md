@@ -109,15 +109,12 @@ Android 11（API 30）以降
 
 ---
 
-## 4. リリースノート（v1.46）
+## 4. リリースノート（v1.47）
 
 ```
-日本語共通ライブ入力v1.46を公開しました。
-・押し心地と立体感を高めたキートップデザイン＆「な」「f」「j」のホーム突起を追加
-・未入力バーに現在の言語（日本語/英語）・LIVE表示・配列/片手モードのワンタップ切替を追加
-・ライブ変換中の上端アクセントライン、候補種別表示（ユーザー辞書・学習済み・日時）、右端フェードを追加
-・再蒸留済み第2段Transformerリランカーへ更新し変換精度を向上
-・F6/F7・「あ」「ア」確定の学習（2〜16文字かな）、数字＋日付/時刻/助数詞の動的変換、スマホQWERTY誤打補正、改行直後の文脈取得を改善
+日本語共通ライブ入力v1.47を公開しました。
+・第2段TransformerリランカーをARM64 NEON SIMD・4トークン同時処理・スコアキャッシュ等で最適化し、変換レスポンスを大幅に高速化
+・ライブ変換の「句点・長文で自動確定」を初期設定オフに変更（設定画面からいつでもオンにできます）
 ```
 
 ---
@@ -196,12 +193,9 @@ Running entirely on your smartphone's CPU, these models re-rank candidates gener
 Android 11 (API 30) or later
 ```
 
-### Release notes（v1.46 / 500 chars max）
+### Release notes（v1.47 / 500 chars max）
 ```
-Japanese CommonIME v1.46:
-- Upgraded 3D tactile keycaps with deeper press travel and homing bars on な / f / j
-- Added idle status bar showing Japanese/English & LIVE badge with one-tap Flick/QWERTY and one-handed chips
-- Added live-conversion top accent line, candidate role highlights, and right-edge scroll fade
-- Updated hard-negative re-distilled Transformer reranker for higher accuracy
-- Added F6/F7 & あ/ア learning, numeric date/time/counter conversion, and improved QWERTY typo repair
+Japanese CommonIME v1.47:
+- Significantly accelerated conversion responsiveness by optimizing the 2nd-stage Transformer reranker with ARM64 NEON SIMD, 4-token batching, score caching, and -O3
+- Changed "Auto-commit on punctuation & long text" in live conversion to OFF by default (can be enabled anytime in settings)
 ```
