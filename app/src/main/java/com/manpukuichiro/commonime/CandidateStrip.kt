@@ -6,7 +6,12 @@ import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 
 /** A continuous single row, or two rows filled in ranking order that scroll and snap by page. */
-class CandidateStrip(context: Context, private val rowHeight: Int, private val rowCount: Int = 2) : HorizontalScrollView(context) {
+class CandidateStrip(
+    context: Context,
+    private val rowHeight: Int,
+    private val rowCount: Int = 2,
+    private val fadeColor: Int = 0,
+) : HorizontalScrollView(context) {
     private var pageWidth = 1
     private val positions = ArrayList<Pair<Int, Int>>()
     private var pendingReveal = -1
@@ -44,9 +49,15 @@ class CandidateStrip(context: Context, private val rowHeight: Int, private val r
     }
     init {
         isHorizontalScrollBarEnabled = true
+        if (fadeColor != 0) {
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength((24f * context.resources.displayMetrics.density).toInt())
+        }
         require(rowCount in 1..2)
         addView(content, LayoutParams(LayoutParams.WRAP_CONTENT, rowHeight * rowCount))
     }
+    override fun getSolidColor(): Int = if (fadeColor != 0) fadeColor else super.getSolidColor()
+    override fun getLeftFadingEdgeStrength(): Float = super.getLeftFadingEdgeStrength() * 0.45f
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         pageWidth = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(1)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)

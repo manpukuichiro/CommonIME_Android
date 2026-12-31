@@ -46,6 +46,14 @@
     <string name="one_handed_off">Off</string>
     <string name="one_handed_left">Left</string>
     <string name="one_handed_right">Right</string>
+    <string name="idle_lang_japanese">Japanese</string>
+    <string name="idle_lang_english">English</string>
+    <string name="idle_lang_symbols">Symbols</string>
+    <string name="idle_switch_to_qwerty">⇄ QWERTY</string>
+    <string name="idle_switch_to_flick">⇄ Flick</string>
+    <string name="idle_one_handed_off">1H: Off</string>
+    <string name="idle_one_handed_left">1H: Left</string>
+    <string name="idle_one_handed_right">1H: Right</string>
     <string name="setting_haptic_title">Vibration on keypress</string>
     <string name="setting_haptic_subtitle">Vibrates lightly when pressing keys (follows device vibration settings)</string>
 

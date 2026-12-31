@@ -9,7 +9,16 @@ import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
+import android.view.Gravity
+
+enum class CandidateRole {
+    NORMAL,
+    USER_DICT,
+    LEARNED,
+    DYNAMIC,
+}
 
 enum class ThemeMode(val key: String) {
     SYSTEM("system"),
@@ -72,7 +81,7 @@ object KeyboardStyle {
 
     val Light = KeyboardPalette(
         isDark = false,
-        background = 0xFFDFE5DE.toInt(),
+        background = 0xFFD6DDD5.toInt(),
         header = 0xFFF2F5F1.toInt(),
         divider = 0xFFCBD5CB.toInt(),
         paper = 0xFFFFFFFF.toInt(),
@@ -80,11 +89,11 @@ object KeyboardStyle {
         operationActive = 0xFFC5DDCE.toInt(),
         languageSurface = 0xFFD9E6DD.toInt(),
         languageBorder = 0x591F5D47,
-        keyBevel = 0xFFB8C2BB.toInt(),
-        operationBevel = 0xFFAAB8AE.toInt(),
-        accentBevel = 0xFF103A2B.toInt(),
-        keyHighlight = 0xD9FFFFFF.toInt(),
-        keyShadow = 0x1F12231C,
+        keyBevel = 0xFFA5B2A8.toInt(),
+        operationBevel = 0xFF96A69B.toInt(),
+        accentBevel = 0xFF0C2E22.toInt(),
+        keyHighlight = 0xE6FFFFFF.toInt(),
+        keyShadow = 0x2E10211A,
         border = 0x261A3129,
         pressed = 0xFFCBDFD2.toInt(),
         accent = 0xFF1F5D47.toInt(),
@@ -115,19 +124,19 @@ object KeyboardStyle {
 
     val Dark = KeyboardPalette(
         isDark = true,
-        background = 0xFF0F1312.toInt(),
+        background = 0xFF0B0F0E.toInt(),
         header = 0xFF181E1C.toInt(),
         divider = 0xFF28322E.toInt(),
-        paper = 0xFF2B3430.toInt(),
-        operation = 0xFF1F2724.toInt(),
+        paper = 0xFF2E3834.toInt(),
+        operation = 0xFF202925.toInt(),
         operationActive = 0xFF2E5947.toInt(),
         languageSurface = 0xFF21362D.toInt(),
         languageBorder = 0x805BB893.toInt(),
-        keyBevel = 0xFF151C19.toInt(),
-        operationBevel = 0xFF101513.toInt(),
-        accentBevel = 0xFF153E2F.toInt(),
-        keyHighlight = 0x24FFFFFF,
-        keyShadow = 0x5A000000,
+        keyBevel = 0xFF141C18.toInt(),
+        operationBevel = 0xFF0E1412.toInt(),
+        accentBevel = 0xFF0E3024.toInt(),
+        keyHighlight = 0x33FFFFFF,
+        keyShadow = 0x73000000,
         border = 0x24FFFFFF,
         pressed = 0xFF3C5046.toInt(),
         accent = 0xFF2B7559.toInt(),
@@ -190,13 +199,55 @@ object KeyboardStyle {
         null,
     )
 
-    fun candidateChip(density: Float, palette: KeyboardPalette, selected: Boolean): Drawable {
-        val fill = if (selected) palette.accentContainer else palette.candidateSurface
-        val stroke = if (selected) palette.accentText else palette.candidateBorder
+    fun candidateChip(
+        density: Float,
+        palette: KeyboardPalette,
+        selected: Boolean,
+        role: CandidateRole = CandidateRole.NORMAL,
+    ): Drawable {
+        val fill = when {
+            selected -> palette.accentContainer
+            role == CandidateRole.USER_DICT -> palette.tonalCardBg
+            else -> palette.candidateSurface
+        }
+        val stroke = when {
+            selected -> palette.accentText
+            role == CandidateRole.USER_DICT || role == CandidateRole.DYNAMIC -> palette.languageBorder
+            else -> palette.candidateBorder
+        }
         val strokeWidth = if (selected) maxOf(1, (1.25f * density).toInt()) else maxOf(1, (0.75f * density).toInt())
+        val base = rounded(fill, 8.5f * density, stroke, strokeWidth)
+        val visual: Drawable = when {
+            !selected && role == CandidateRole.LEARNED -> {
+                val underlineColor = (palette.accentText and 0x00FFFFFF) or (if (palette.isDark) 0x8C000000.toInt() else 0x73000000.toInt())
+                val underline = GradientDrawable().apply {
+                    setColor(underlineColor)
+                    cornerRadius = 1.5f * density
+                    setSize(-1, maxOf(2, (1.75f * density).toInt()))
+                }
+                LayerDrawable(arrayOf(base, underline)).apply {
+                    setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+                    val side = (9f * density).toInt()
+                    setLayerInset(1, side, 0, side, (2.5f * density).toInt())
+                }
+            }
+            !selected && role == CandidateRole.USER_DICT -> {
+                val bar = GradientDrawable().apply {
+                    setColor(palette.accentText)
+                    cornerRadius = 1.5f * density
+                    setSize(maxOf(2, (2.5f * density).toInt()), -1)
+                }
+                LayerDrawable(arrayOf(base, bar)).apply {
+                    setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
+                    val vPad = (7f * density).toInt()
+                    setLayerInset(1, (3f * density).toInt(), vPad, 0, vPad)
+                }
+            }
+            else -> base
+        }
         val content = RippleDrawable(
             ColorStateList.valueOf(palette.pressed),
-            rounded(fill, 8.5f * density, stroke, strokeWidth),
+            visual,
             null,
         )
         val insetH = (2.5f * density).toInt()
@@ -214,15 +265,15 @@ object KeyboardStyle {
     /** Geometric center Y of the physical top keycap face, accounting for bevel height and key travel. */
     fun keyFaceCenterY(height: Int, density: Float, pressed: Boolean, flat: Boolean = false): Float {
         if (flat) return height / 2f
-        val maxLip = minOf(2.8f * density, height * 0.07f)
-        val travel = if (pressed) maxLip * 0.72f else 0f
+        val maxLip = minOf(4.2f * density, height * 0.105f)
+        val travel = if (pressed) maxLip * 0.78f else 0f
         return height / 2f - maxLip / 2f + travel
     }
 
     /**
      * Draws a sculpted mechanical keycap echoing the app's 3D keycap icon:
-     * solid lower bevel skirt, crisp matte top face, subtle upper rim highlight,
-     * harmonized non-circular corner radius for action keys, and physical key travel on press.
+     * deep lower bevel skirt, grounded floor shadow, tactile top dish with upper specular rim,
+     * inner depressed shadow on press, and physical key travel.
      */
     fun drawKeyCap(
         canvas: Canvas,
@@ -241,9 +292,9 @@ object KeyboardStyle {
         highlightColor: Int = 0,
     ) {
         val gapH = 2.4f * density
-        val gapV = minOf(2.8f * density, height * 0.055f)
-        val maxLip = minOf(2.8f * density, height * 0.07f)
-        val travel = if (pressed) maxLip * 0.72f else 0f
+        val gapV = minOf(2.6f * density, height * 0.05f)
+        val maxLip = minOf(4.2f * density, height * 0.105f)
+        val travel = if (pressed) maxLip * 0.78f else 0f
         val faceTop = gapV + travel
         val faceBottom = height - gapV - maxLip + travel
         val faceHeight = (faceBottom - faceTop).coerceAtLeast(1f)
@@ -254,10 +305,10 @@ object KeyboardStyle {
             minOf(8.5f * density, faceHeight * 0.24f)
         }
 
-        // 1) Soft ambient floor shadow beneath the keycap base
+        // 1) Soft grounded floor shadow beneath the keycap base
         if (!pressed && shadowColor != 0) {
-            val shadowDrop = 0.9f * density
-            rect.set(gapH, gapV + maxLip * 0.55f + shadowDrop, width - gapH, height - gapV + shadowDrop)
+            val shadowDrop = 1.4f * density
+            rect.set(gapH, gapV + maxLip * 0.45f + shadowDrop, width - gapH, height - gapV + shadowDrop)
             paint.style = Paint.Style.FILL
             paint.color = shadowColor
             canvas.drawRoundRect(rect, radius, radius, paint)
@@ -265,7 +316,7 @@ object KeyboardStyle {
 
         // 2) Solid sculpted lower bevel skirt (remains anchored while top face travels into it)
         if (bevelColor != 0) {
-            rect.set(gapH, gapV + maxLip * 0.55f, width - gapH, height - gapV)
+            rect.set(gapH, gapV + maxLip * 0.45f, width - gapH, height - gapV)
             paint.style = Paint.Style.FILL
             paint.color = bevelColor
             canvas.drawRoundRect(rect, radius, radius, paint)
@@ -277,17 +328,34 @@ object KeyboardStyle {
         paint.color = fillColor
         canvas.drawRoundRect(rect, radius, radius, paint)
 
-        // 4) Delicate upper rim highlight catching light on the unpressed bevel edge
-        if (!pressed && highlightColor != 0 && rect.width() > radius * 2.2f) {
-            val prevCap = paint.strokeCap
+        // 4) Tactile lighting: crisp upper specular ridge at rest, inner pressed shadow when depressed
+        val prevCap = paint.strokeCap
+        paint.strokeCap = Paint.Cap.ROUND
+        if (!pressed) {
+            if (highlightColor != 0 && rect.width() > radius * 2.1f) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1.25f * density
+                paint.color = highlightColor
+                val y = rect.top + 1.05f * density
+                canvas.drawLine(rect.left + radius * 0.72f, y, rect.right - radius * 0.72f, y, paint)
+            }
+            // Subtle bottom-edge bevel rim separating the top face from the vertical skirt
+            if (rect.width() > radius * 2.1f) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 0.9f * density
+                paint.color = 0x1A000000
+                val y = rect.bottom - 0.85f * density
+                canvas.drawLine(rect.left + radius * 0.78f, y, rect.right - radius * 0.78f, y, paint)
+            }
+        } else if (rect.width() > radius * 2.1f) {
+            // Subtle inner top shadow when pressed down into the key well
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 1.0f * density
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.color = highlightColor
-            val y = rect.top + 0.95f * density
-            canvas.drawLine(rect.left + radius * 0.8f, y, rect.right - radius * 0.8f, y, paint)
-            paint.strokeCap = prevCap
+            paint.strokeWidth = 1.5f * density
+            paint.color = 0x24000000
+            val y = rect.top + 1.15f * density
+            canvas.drawLine(rect.left + radius * 0.72f, y, rect.right - radius * 0.72f, y, paint)
         }
+        paint.strokeCap = prevCap
 
         // 5) Crisp outer contour around the top face
         if (borderColor != 0 && borderWidth > 0f) {

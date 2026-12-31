@@ -250,6 +250,15 @@ class FlickKey(
                 faceCenterY - (paint.ascent() + paint.descent()) / 2f,
                 paint,
             )
+            // Subtle tactile homing ridge on the center 'な' key, like a physical keypad.
+            if (kana[0] == 'な') {
+                val barHalfW = 6f * density
+                val barH = 1.6f * density
+                val barY = faceCenterY + minOf(height * 0.30f, 19f * density)
+                rect.set(width / 2f - barHalfW, barY - barH / 2f, width / 2f + barHalfW, barY + barH / 2f)
+                paint.color = (palette.muted and 0x00FFFFFF) or 0x66000000
+                canvas.drawRoundRect(rect, barH, barH, paint)
+            }
         }
     }
 

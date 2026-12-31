@@ -46,6 +46,14 @@
     <string name="one_handed_off">オフ</string>
     <string name="one_handed_left">左寄せ</string>
     <string name="one_handed_right">右寄せ</string>
+    <string name="idle_lang_japanese">日本語</string>
+    <string name="idle_lang_english">英語</string>
+    <string name="idle_lang_symbols">記号</string>
+    <string name="idle_switch_to_qwerty">⇄ QWERTY</string>
+    <string name="idle_switch_to_flick">⇄ フリック</string>
+    <string name="idle_one_handed_off">片手: オフ</string>
+    <string name="idle_one_handed_left">片手: 左</string>
+    <string name="idle_one_handed_right">片手: 右</string>
     <string name="setting_haptic_title">キー操作時の振動</string>
     <string name="setting_haptic_subtitle">キーを押したときに軽く振動します（端末のバイブ設定に従います）</string>
 

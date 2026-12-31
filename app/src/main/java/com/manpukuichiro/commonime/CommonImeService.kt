@@ -85,6 +85,12 @@ class CommonImeService : InputMethodService() {
     private var candidates: CandidateStrip? = null
     private var keys: LinearLayout? = null
     private var status: TextView? = null
+    private var idleBrandBar: View? = null
+    private var idleLangLabel: TextView? = null
+    private var idleModeTag: TextView? = null
+    private var idleLayoutChip: TextView? = null
+    private var idleOneHandChip: TextView? = null
+    private var lastHeaderLiveAccent: Boolean? = null
     private var keyboardHeader: View? = null
     private var boundaryControls: View? = null
     private var scriptControls: View? = null
@@ -450,12 +456,140 @@ class CommonImeService : InputMethodService() {
         else container.addView(gutter, gutterParams)
     }
 
-    private fun headerBackground(): LayerDrawable {
-        val line = maxOf(1, (0.75f * resources.displayMetrics.density).toInt())
-        val border = KeyboardStyle.rounded(palette.divider, 0f)
+    private fun headerBackground(liveAccent: Boolean = false): LayerDrawable {
+        val density = resources.displayMetrics.density
+        val bottomLine = maxOf(1, (0.75f * density).toInt())
+        val topLine = if (liveAccent) maxOf(2, (2f * density).toInt()) else bottomLine
+        val bottomDivider = KeyboardStyle.rounded(palette.divider, 0f)
+        val topBar = KeyboardStyle.rounded(if (liveAccent) palette.accent else palette.divider, 0f)
         val fill = KeyboardStyle.rounded(palette.header, 0f)
-        return LayerDrawable(arrayOf(border, fill)).apply {
-            setLayerInset(1, 0, line, 0, line)
+        return LayerDrawable(arrayOf(bottomDivider, topBar, fill)).apply {
+            setLayerInset(1, 0, 0, 0, bottomLine)
+            setLayerInset(2, 0, topLine, 0, bottomLine)
+        }
+    }
+
+    private fun buildIdleBrandBar(): View {
+        val density = resources.displayMetrics.density
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), 0, dp(8), 0)
+        }
+        val ciBadge = TextView(this).apply {
+            text = "CI"
+            textSize = 10.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(palette.onAccent)
+            background = KeyboardStyle.rounded(palette.accent, 6f * density)
+            setPadding(dp(6), dp(2), dp(6), dp(2))
+        }
+        row.addView(ciBadge, LinearLayout.LayoutParams(-2, dp(22)).apply { marginEnd = dp(6) })
+
+        val langLabel = TextView(this).apply {
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            includeFontPadding = false
+            setTextColor(palette.ink)
+        }
+        idleLangLabel = langLabel
+        row.addView(langLabel, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(4) })
+
+        val modeTag = TextView(this).apply {
+            textSize = 9.5f
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.06f
+            includeFontPadding = false
+            setTextColor(palette.accentText)
+            background = KeyboardStyle.rounded(palette.accentContainer, 5f * density)
+            setPadding(dp(5), dp(2), dp(5), dp(2))
+        }
+        idleModeTag = modeTag
+        row.addView(modeTag, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+
+        fun quickChip(onClick: () -> Unit): TextView = TextView(this).apply {
+            textSize = 11.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            isSingleLine = true
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setOnClickListener {
+                if (hapticEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                onClick()
+            }
+        }
+
+        val layoutChip = quickChip {
+            val next = if (japaneseLayout == "qwerty") "flick" else "qwerty"
+            preferences.edit().putString("japanese_layout", next).apply()
+            KeyboardSubtype.sync(this)
+        }
+        idleLayoutChip = layoutChip
+        row.addView(layoutChip, LinearLayout.LayoutParams(-2, dp(28)).apply { marginEnd = dp(6) })
+
+        val oneHandChip = quickChip {
+            val next = when (oneHandedMode) {
+                OneHandedMode.OFF -> OneHandedMode.RIGHT
+                OneHandedMode.RIGHT -> OneHandedMode.LEFT
+                OneHandedMode.LEFT -> OneHandedMode.OFF
+            }
+            preferences.edit().putString(KeyboardLayoutPrefs.PREF_ONE_HANDED, next.prefValue).apply()
+        }
+        idleOneHandChip = oneHandChip
+        row.addView(oneHandChip, LinearLayout.LayoutParams(-2, dp(28)))
+
+        return android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row, FrameLayout.LayoutParams(-2, -1))
+        }
+    }
+
+    private fun updateIdleBrandBar() {
+        val density = resources.displayMetrics.density
+        val isJapanese = mode == "あ" && !password
+        val isSymbols = mode == "123" || mode == "記号" || mode == "テンキー"
+        idleLangLabel?.text = when {
+            isJapanese -> localizedString(R.string.idle_lang_japanese)
+            isSymbols -> localizedString(R.string.idle_lang_symbols)
+            else -> localizedString(R.string.idle_lang_english)
+        }
+        idleModeTag?.apply {
+            visibility = if (isJapanese && liveConversion) View.VISIBLE else View.GONE
+            text = "LIVE"
+        }
+        idleLayoutChip?.apply {
+            visibility = if (isJapanese) View.VISIBLE else View.GONE
+            text = localizedString(if (japaneseLayout == "qwerty") R.string.idle_switch_to_flick else R.string.idle_switch_to_qwerty)
+            setTextColor(palette.ink)
+            background = KeyboardStyle.rippleRounded(
+                fillColor = palette.candidateSurface,
+                rippleColor = palette.pressed,
+                radiusPx = 14f * density,
+                strokeColor = palette.candidateBorder,
+                strokeWidthPx = maxOf(1, (0.75f * density).toInt()),
+            )
+        }
+        val portrait = !isCompactVertical()
+        idleOneHandChip?.apply {
+            visibility = if (portrait) View.VISIBLE else View.GONE
+            val active = oneHandedMode != OneHandedMode.OFF
+            text = when (oneHandedMode) {
+                OneHandedMode.OFF -> localizedString(R.string.idle_one_handed_off)
+                OneHandedMode.LEFT -> localizedString(R.string.idle_one_handed_left)
+                OneHandedMode.RIGHT -> localizedString(R.string.idle_one_handed_right)
+            }
+            setTextColor(if (active) palette.accentText else palette.muted)
+            background = KeyboardStyle.rippleRounded(
+                fillColor = if (active) palette.accentContainer else palette.candidateSurface,
+                rippleColor = palette.pressed,
+                radiusPx = 14f * density,
+                strokeColor = if (active) palette.languageBorder else palette.candidateBorder,
+                strokeWidthPx = maxOf(1, (0.75f * density).toInt()),
+            )
         }
     }
 
@@ -467,8 +601,9 @@ class CommonImeService : InputMethodService() {
         val rows = if (compact) 1 else preferences.getInt("candidate_rows", 2).coerceIn(1, 2)
         shownCandidates = emptyList()
         shownSelected = -1
+        lastHeaderLiveAccent = null
         val header = LinearLayout(this).apply {
-            background = headerBackground()
+            background = headerBackground(liveAccent = false)
             gravity = Gravity.CENTER_VERTICAL
         }
         keyboardHeader = header
@@ -560,7 +695,10 @@ class CommonImeService : InputMethodService() {
             setPadding(dp(12), 0, 0, 0)
         }
         content.addView(status, FrameLayout.LayoutParams(-1, -1))
-        candidates = CandidateStrip(this, candidateHeight, rows).apply {
+        val brandBar = buildIdleBrandBar()
+        idleBrandBar = brandBar
+        content.addView(brandBar, FrameLayout.LayoutParams(-1, -1))
+        candidates = CandidateStrip(this, candidateHeight, rows, fadeColor = palette.header).apply {
             setPadding(dp(4), 0, dp(2), 0)
             clipToPadding = false
         }
@@ -1808,10 +1946,19 @@ class CommonImeService : InputMethodService() {
         currentInputConnection?.commitText("\n", 1)
     }
 
-    private fun styleCandidate(button: Button, selected: Boolean) {
+    private fun candidateRole(candidate: Candidate, showingNext: Boolean): CandidateRole = when {
+        showingNext -> CandidateRole.NORMAL
+        candidate.flags and NativeEngine.FLAG_USER_DICT != 0 -> CandidateRole.USER_DICT
+        candidate.flags and NativeEngine.FLAG_DYNAMIC != 0 -> CandidateRole.DYNAMIC
+        candidate.flags and NativeEngine.FLAG_LEARNED != 0 &&
+            candidate.flags and NativeEngine.FLAG_PREFIX == 0 -> CandidateRole.LEARNED
+        else -> CandidateRole.NORMAL
+    }
+
+    private fun styleCandidate(button: Button, selected: Boolean, role: CandidateRole = CandidateRole.NORMAL) {
         button.setTextColor(if (selected) palette.accentText else palette.ink)
-        button.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        button.background = KeyboardStyle.candidateChip(resources.displayMetrics.density, palette, selected)
+        button.typeface = if (selected || role == CandidateRole.USER_DICT) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        button.background = KeyboardStyle.candidateChip(resources.displayMetrics.density, palette, selected, role)
     }
 
     private fun localizedCandidateLabel(candidate: Candidate): String = when {
@@ -1836,7 +1983,12 @@ class CommonImeService : InputMethodService() {
         }
     }
 
-    private fun candidateButton(label: CharSequence, selected: Boolean, action: () -> Unit): Button = Button(this).apply {
+    private fun candidateButton(
+        label: CharSequence,
+        selected: Boolean,
+        role: CandidateRole = CandidateRole.NORMAL,
+        action: () -> Unit,
+    ): Button = Button(this).apply {
         text = label
         textSize = 15.5f
         isAllCaps = false
@@ -1848,7 +2000,7 @@ class CommonImeService : InputMethodService() {
         setPadding(dp(12), 0, dp(12), 0)
         setSingleLine(true)
         ellipsize = android.text.TextUtils.TruncateAt.END
-        styleCandidate(this, selected)
+        styleCandidate(this, selected, role)
         setOnClickListener { action() }
     }
 
@@ -2359,8 +2511,17 @@ class CommonImeService : InputMethodService() {
 
     private fun renderState() {
         val showingNext = reading.isEmpty() && nextWords.isNotEmpty()
-        candidates?.visibility = if (mode == "あ" && !password && (reading.isNotEmpty() || showingNext)) View.VISIBLE else View.GONE
-        status?.visibility = if (reading.isEmpty() && !showingNext) View.VISIBLE else View.GONE
+        val liveAccent = liveActive && reading.isNotEmpty()
+        if (lastHeaderLiveAccent != liveAccent) {
+            lastHeaderLiveAccent = liveAccent
+            keyboardHeader?.background = headerBackground(liveAccent = liveAccent)
+        }
+        val showCandidates = mode == "あ" && !password && (reading.isNotEmpty() || showingNext)
+        val showIdleBrand = reading.isEmpty() && !showingNext && !compactHardwareBar && mode != "絵文字"
+        candidates?.visibility = if (showCandidates) View.VISIBLE else View.GONE
+        idleBrandBar?.visibility = if (showIdleBrand) View.VISIBLE else View.GONE
+        if (showIdleBrand) updateIdleBrandBar()
+        status?.visibility = if (!showCandidates && !showIdleBrand) View.VISIBLE else View.GONE
         val showBoundary = liveActive && liveEditing && reading.isNotEmpty() && state != null
         val showScript = mode == "あ" && !password && reading.isNotEmpty() && !showBoundary
         boundaryControls?.visibility = if (showBoundary) View.VISIBLE else View.GONE
@@ -2446,10 +2607,18 @@ class CommonImeService : InputMethodService() {
         if (list == shownCandidates && modeConverting == shownConverting && strip.candidateCount == list.size) {
             if (selected != shownSelected) {
                 if (shownSelected in 0 until strip.candidateCount) {
-                    styleCandidate(strip.candidateAt(shownSelected) as Button, false)
+                    styleCandidate(
+                        strip.candidateAt(shownSelected) as Button,
+                        false,
+                        candidateRole(list[shownSelected].candidate, showingNext),
+                    )
                 }
                 if (selected in 0 until strip.candidateCount) {
-                    styleCandidate(strip.candidateAt(selected) as Button, true)
+                    styleCandidate(
+                        strip.candidateAt(selected) as Button,
+                        true,
+                        candidateRole(list[selected].candidate, showingNext),
+                    )
                 }
                 shownSelected = selected
             }
@@ -2461,12 +2630,13 @@ class CommonImeService : InputMethodService() {
         shownSelected = selected
         strip.showCandidates(list.mapIndexed { index, entry ->
             val candidate = entry.candidate
+            val role = candidateRole(candidate, showingNext)
             val isExternal = candidate.flags and (NativeEngine.FLAG_USER_DICT or NativeEngine.FLAG_DYNAMIC) != 0
             val canForget = !showingNext && !privateMode &&
                 candidate.flags and NativeEngine.FLAG_LEARNED != 0 &&
                 !isExternal &&
                 candidate.flags and NativeEngine.FLAG_PREFIX == 0
-            candidateButton(formatCandidateLabel(candidate, showingNext), index == selected) {
+            candidateButton(formatCandidateLabel(candidate, showingNext), index == selected, role) {
                 selectDisplayedCandidate(index)
             }.apply {
                 if (canForget) {

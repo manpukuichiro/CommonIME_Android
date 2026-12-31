@@ -314,6 +314,13 @@ class OperationKey(
                 paint.color = palette.muted
                 paint.textSize = 9.5f * density
                 canvas.drawText("大 ⇔ 小", cx, cy + 15f * density, paint)
+            } else if (character && !flat && label == null && symbol in listOf("f", "j", "F", "J")) {
+                val barHalfW = minOf(5f * density, width * 0.16f)
+                val barH = 1.5f * density
+                val barY = cy + minOf(height * 0.30f, 16f * density)
+                rect.set(cx - barHalfW, barY - barH / 2f, cx + barHalfW, barY + barH / 2f)
+                paint.color = (palette.muted and 0x00FFFFFF) or 0x66000000
+                canvas.drawRoundRect(rect, barH, barH, paint)
             }
             return
         }
