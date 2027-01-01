@@ -25,10 +25,10 @@
   },
   {
     "source": "src\\ConversionCore\\KanaKanjiConverter.cpp",
-    "sha256": "30E00039D4A2FA7A674DE6E2C5B61652976E73A4E205B3A356603123285697E8",
-    "revision": "1e5550b",
+    "sha256": "074985A9C653E5C3429B9DAEE7CACF4B086417955DF24ABF8F6B0298F55D4F37",
+    "revision": "10edef6",
     "hash_format": "file bytes",
-    "note": "Includes Windows a9ff973, 1657fd5, ccd9279, and 1e5550b (classical adjective + て false merge fix for 意図している vs 愛している, and 公開/後悔 prior); Android adaptations retained"
+    "note": "Includes Windows a9ff973, 1657fd5, ccd9279, 1e5550b, and 10edef6 (expand counter lookup limit after numerals so 一回/1回/三回/階 are reachable); Android adaptations retained"
   },
   {
     "source": "src\\ConversionCore\\KanaKanjiConverter.h",
