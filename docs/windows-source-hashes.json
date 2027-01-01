@@ -25,10 +25,10 @@
   },
   {
     "source": "src\\ConversionCore\\KanaKanjiConverter.cpp",
-    "sha256": "7DE89AD5928D5E56C152FFEFD022B66A183C5FAA5E35779E1BD2ACF51F009966",
-    "revision": "ccd9279",
+    "sha256": "30E00039D4A2FA7A674DE6E2C5B61652976E73A4E205B3A356603123285697E8",
+    "revision": "1e5550b",
     "hash_format": "file bytes",
-    "note": "Includes Windows a9ff973 (beam prefix cache and clause cache), 1657fd5 (LM v4 backoff, Neural Reranker v7, TokenizeContextTail, widened reranker-weighted beam, exact-match reserve, dependent-verb い guard, unified clause reranking), and ccd9279 (runner-up katakana variant inspection); Android adaptations retained"
+    "note": "Includes Windows a9ff973, 1657fd5, ccd9279, and 1e5550b (classical adjective + て false merge fix for 意図している vs 愛している, and 公開/後悔 prior); Android adaptations retained"
   },
   {
     "source": "src\\ConversionCore\\KanaKanjiConverter.h",
