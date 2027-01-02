@@ -83,6 +83,10 @@ class CommonImeService : InputMethodService() {
     private var oneHandGutter: LinearLayout? = null
     private var forgetPopup: PopupWindow? = null
     private var candidates: CandidateStrip? = null
+    private var expandCandidatesKey: OperationKey? = null
+    private var expandedCandidatesView: CandidateExpandedView? = null
+    private var candidatesExpanded = false
+    private var fullWidthSymbols = false
     private var keys: LinearLayout? = null
     private var status: TextView? = null
     private var idleBrandBar: View? = null
@@ -183,7 +187,7 @@ class CommonImeService : InputMethodService() {
 
     private fun screenGeometry(): KeyboardGeometry {
         val cfg = resources.configuration
-        val wideKeyLayout = mode == "ABC" || japaneseQwerty || mode == "絵文字"
+        val wideKeyLayout = mode == "ABC" || japaneseQwerty || mode == "絵文字" || mode == "記号一覧"
         return KeyboardScreenLayout.compute(
             screenWidthDp = cfg.screenWidthDp,
             screenHeightDp = cfg.screenHeightDp,
@@ -247,6 +251,7 @@ class CommonImeService : InputMethodService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         dismissForgetPopup()
+        candidatesExpanded = false
         hardwareTypingActive = false
         refreshTheme(force = false)
         syncHardwareCompactLayout(force = true)
@@ -260,6 +265,7 @@ class CommonImeService : InputMethodService() {
         palette = next
         lastDark = next.isDark
         root?.setBackgroundColor(palette.background)
+        expandedCandidatesView?.setBackgroundColor(palette.background)
         applyWindowTheme()
         applyOneHandedLayout()
         renderCandidateHeader()
@@ -319,7 +325,10 @@ class CommonImeService : InputMethodService() {
         val compact = compactHardwareBar
         val changed = force || compact != lastCompactBarMode
         lastCompactBarMode = compact
-        keys?.visibility = if (compact && mode != "絵文字") View.GONE else View.VISIBLE
+        if (compact) candidatesExpanded = false
+        val hideSoftKeys = (compact && mode != "絵文字" && mode != "記号一覧") || candidatesExpanded
+        keys?.visibility = if (hideSoftKeys) View.GONE else View.VISIBLE
+        expandedCandidatesView?.visibility = if (candidatesExpanded && !compact) View.VISIBLE else View.GONE
         if (changed) {
             applyOneHandedLayout()
             renderCandidateHeader()
@@ -330,7 +339,7 @@ class CommonImeService : InputMethodService() {
 
     private fun updateHardwareModeBadge() {
         val badge = hwModeBadge ?: return
-        badge.visibility = if (compactHardwareBar && mode != "絵文字") View.VISIBLE else View.GONE
+        badge.visibility = if (compactHardwareBar && mode != "絵文字" && mode != "記号一覧") View.VISIBLE else View.GONE
         val isJp = mode == "あ" && !password
         badge.text = if (isJp) "あ" else "ABC"
         badge.setTextColor(if (isJp) palette.accentText else palette.ink)
@@ -379,6 +388,11 @@ class CommonImeService : InputMethodService() {
             setPadding(0, dp(4), 0, 0)
         }
         keyboardColumn!!.addView(keys)
+        expandedCandidatesView = CandidateExpandedView(this, dp(44)).apply {
+            visibility = View.GONE
+            setBackgroundColor(palette.background)
+        }
+        keyboardColumn!!.addView(expandedCandidatesView, LinearLayout.LayoutParams(-1, keyDp(280)))
         applyOneHandedLayout()
         renderKeys()
         renderState()
@@ -556,7 +570,7 @@ class CommonImeService : InputMethodService() {
     private fun updateIdleBrandBar() {
         val density = resources.displayMetrics.density
         val isJapanese = mode == "あ" && !password
-        val isSymbols = mode == "123" || mode == "記号" || mode == "テンキー"
+        val isSymbols = mode == "123" || mode == "記号" || mode == "記号一覧" || mode == "テンキー"
         idleLangLabel?.text = when {
             isJapanese -> localizedString(R.string.idle_lang_japanese)
             isSymbols -> localizedString(R.string.idle_lang_symbols)
@@ -710,6 +724,21 @@ class CommonImeService : InputMethodService() {
         content.addView(candidates, FrameLayout.LayoutParams(-1, -1))
         header.addView(content, LinearLayout.LayoutParams(0, -1, 1f))
 
+        val expandBtn = OperationKey(
+            context = this,
+            symbol = if (candidatesExpanded) "expand_up" else "expand_down",
+            description = localizedString(if (candidatesExpanded) R.string.cd_collapse_candidates else R.string.cd_expand_candidates),
+            round = false,
+            action = { setCandidatesExpanded(!candidatesExpanded) },
+            palette = palette,
+            flat = true,
+            hapticEnabled = hapticEnabled,
+        ).apply {
+            visibility = View.GONE
+        }
+        expandCandidatesKey = expandBtn
+        header.addView(expandBtn, LinearLayout.LayoutParams(dp(36), -1))
+
         val sep = View(this).apply { setBackgroundColor(palette.divider) }
         header.addView(
             sep,
@@ -727,9 +756,42 @@ class CommonImeService : InputMethodService() {
         buttons.forEach { controls.addView(it, LinearLayout.LayoutParams(dp(44), candidateHeight)) }
         header.addView(controls, LinearLayout.LayoutParams(dp(if (rows == 2) 44 else 88), -1))
         container.addView(header, 0, LinearLayout.LayoutParams(-1, candidateHeight * rows))
-        header.visibility = if (mode == "絵文字") View.GONE else View.VISIBLE
+        header.visibility = if (mode == "絵文字" || mode == "記号一覧") View.GONE else View.VISIBLE
         renderState()
         root?.requestApplyInsets()
+    }
+
+    private fun setCandidatesExpanded(expanded: Boolean) {
+        val target = expanded && !compactHardwareBar && shownCandidates.isNotEmpty()
+        if (candidatesExpanded == target) return
+        candidatesExpanded = target
+        expandCandidatesKey?.apply {
+            symbol = if (target) "expand_up" else "expand_down"
+            contentDescription = localizedString(if (target) R.string.cd_collapse_candidates else R.string.cd_expand_candidates)
+        }
+        val expandedView = expandedCandidatesView
+        if (expandedView != null) {
+            if (target) {
+                val measuredKeysHeight = keys?.height?.takeIf { it > 0 }
+                    ?: keyDp(if (isCompactVertical()) 184 else 280)
+                if (expandedView.layoutParams?.height != measuredKeysHeight) {
+                    expandedView.layoutParams = LinearLayout.LayoutParams(-1, measuredKeysHeight)
+                }
+                expandedView.setBackgroundColor(palette.background)
+                populateExpandedCandidates()
+                keys?.visibility = View.GONE
+                expandedView.visibility = View.VISIBLE
+            } else {
+                expandedView.visibility = View.GONE
+                keys?.visibility = if (compactHardwareBar && mode != "絵文字" && mode != "記号一覧") View.GONE else View.VISIBLE
+            }
+        }
+    }
+
+    private fun populateExpandedCandidates() {
+        val expandedView = expandedCandidatesView ?: return
+        val showingNext = reading.isEmpty() && nextWords.isNotEmpty()
+        expandedView.showCandidates(buildCandidateButtons(shownCandidates, shownSelected, showingNext))
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
@@ -968,6 +1030,7 @@ class CommonImeService : InputMethodService() {
 
     private fun reset() {
         dismissForgetPopup()
+        if (candidatesExpanded) setCandidatesExpanded(false)
         generation++
         main.removeCallbacks(liveTimer)
         previewPending = false
@@ -1015,6 +1078,7 @@ class CommonImeService : InputMethodService() {
 
     private fun append(text: String, forceRomaji: Boolean = false) {
         consumeShift()
+        if (candidatesExpanded) setCandidatesExpanded(false)
         lastAutoCommitted = null
         val ic = currentInputConnection ?: return
         if (!liveActive && converting) commit(partial = true)
@@ -1905,6 +1969,7 @@ class CommonImeService : InputMethodService() {
             else liveConvertedReading.ifEmpty { liveWholePrefix }
         } else ""
         dismissForgetPopup()
+        if (candidatesExpanded) setCandidatesExpanded(false)
         when {
             reading.isEmpty() -> commitNextWord(index)
             liveWholeState == null && !isExternal -> {}
@@ -2014,6 +2079,7 @@ class CommonImeService : InputMethodService() {
 
     private fun changeMode(newMode: String) {
         commit()
+        if (candidatesExpanded) setCandidatesExpanded(false)
         lastAutoCommitted = null
         mode = newMode
         shift.reset()
@@ -2033,7 +2099,7 @@ class CommonImeService : InputMethodService() {
 
     private fun LinearLayout.languageToggle(weight: Float = 1f) {
         val english = languageMode == "ABC"
-        val returning = mode == "123" || mode == "記号" || mode == "テンキー"
+        val returning = mode == "123" || mode == "記号" || mode == "記号一覧" || mode == "テンキー"
         val key = OperationKey(
             context = this@CommonImeService,
             symbol = if (english) "ぁA" else "あa",
@@ -2053,8 +2119,9 @@ class CommonImeService : InputMethodService() {
     private fun renderKeys() {
         val container = keys ?: return
         emojiPicker = null
-        keyboardHeader?.visibility = if (mode == "絵文字") View.GONE else View.VISIBLE
-        container.setPadding(0, if (mode == "絵文字") 0 else dp(4), 0, 0)
+        val fullPanel = mode == "絵文字" || mode == "記号一覧"
+        keyboardHeader?.visibility = if (fullPanel) View.GONE else View.VISIBLE
+        container.setPadding(0, if (fullPanel) 0 else dp(4), 0, 0)
         container.removeAllViews()
         val compactVertical = isCompactVertical()
         val height = if (compactVertical) 42 else 62
@@ -2216,8 +2283,23 @@ class CommonImeService : InputMethodService() {
                     if (emojiPicker === picker) result.fold(picker::showCatalog) { picker.showError() }
                 }
             }
+        } else if (mode == "記号一覧") {
+            val picker = SymbolPickerView(
+                context = AppLanguage.wrap(this),
+                english = languageMode == "ABC",
+                pick = { currentInputConnection?.commitText(it, 1) },
+                back = { changeMode(languageMode) },
+                toggle = { changeMode(if (languageMode == "ABC") "あ" else "ABC") },
+                toKeypad = { changeMode("123") },
+                delete = ::delete,
+                enter = ::enter,
+                palette = palette,
+                hapticEnabled = hapticEnabled,
+            )
+            container.addView(picker, LinearLayout.LayoutParams(-1, keyDp(if (compactVertical) 240 else 360)))
         } else {
             fun symbolRow() = row().apply { layoutParams.height = keyDp(if (compactVertical) 46 else 70) }
+            fun displaySymbol(s: String): String = if (fullWidthSymbols) SymbolCatalog.toFullWidth(s) else s
             fun LinearLayout.symbol(value: String, weight: Float = 1f, size: Float = 26f, action: () -> Unit = { append(value) }): OperationKey {
                 return OperationKey(this@CommonImeService, value, value, false, action, true, size, palette = palette, hapticEnabled = hapticEnabled).also {
                     addView(it, LinearLayout.LayoutParams(0, -1, weight))
@@ -2230,6 +2312,7 @@ class CommonImeService : InputMethodService() {
                 weight: Float = 1f,
                 round: Boolean = false,
                 white: Boolean = false,
+                active: Boolean = false,
                 action: () -> Unit,
             ): OperationKey {
                 return OperationKey(
@@ -2241,63 +2324,74 @@ class CommonImeService : InputMethodService() {
                     whiteBackground = white,
                     palette = palette,
                     hapticEnabled = hapticEnabled,
+                    active = active,
                 ).also {
                     addView(it, LinearLayout.LayoutParams(0, -1, weight))
                 }
             }
 
             val numeric = mode == "テンキー"
-            val qwertySymbols = !numeric && (languageMode == "ABC" || japaneseLayout == "qwerty")
             val rows = when (mode) {
-                "123" -> listOf("1234567890", "@#¥%&-+()/", "*\"':;!?")
                 "テンキー" -> listOf("123", "456", "789")
-                else -> listOf("~`|•√π÷×¶∆", "£¢€\$^°{}…\\", "_<>[]「」")
+                else -> listOf("1234567890", "@#¥%&-+()/", "*\"':;!?")
             }
             rows.forEachIndexed { index, symbols ->
                 symbolRow().apply {
                     if (index == 2 && !numeric) {
-                        if (qwertySymbols) operation("numpad", localizedString(R.string.cd_numpad), 1.4f, white = true) { changeMode("テンキー") }
-                        else operation(if (mode == "123") "=\\<" else "?123", localizedString(R.string.cd_symbol_page), 1.4f) {
-                            changeMode(if (mode == "123") "記号" else "123")
+                        operation(
+                            symbol = "symbol_list",
+                            description = localizedString(R.string.cd_symbol_list),
+                            weight = 1.6f,
+                        ) { changeMode("記号一覧") }.apply {
+                            caption = localizedString(R.string.key_symbol_list)
                         }
                     }
-                    symbols.forEach { symbol(it.toString()) }
+                    symbols.forEach {
+                        val out = displaySymbol(it.toString())
+                        symbol(out) { append(out) }
+                    }
                     if (numeric) {
                         if (index == 0) operation("delete", localizedString(R.string.cd_delete), action = ::delete)
-                        else symbol(if (index == 1) "-" else "+")
+                        else {
+                            val out = displaySymbol(if (index == 1) "-" else "+")
+                            symbol(out) { append(out) }
+                        }
                     } else if (index == 2) operation("delete", localizedString(R.string.cd_delete), 1.4f, action = ::delete)
                 }
             }
             symbolRow().apply {
-                if (qwertySymbols) {
-                    // Keep the page switch at the same bounds as QWERTY's ?123 key.
-                    val baseHeight = if (compactVertical) 38 else 56
-                    layoutParams.height = keyFloatPx(baseHeight * 1.2f)
+                languageToggle(1.3f)
+                operation(
+                    symbol = "width_toggle",
+                    description = localizedString(if (fullWidthSymbols) R.string.cd_toggle_width_to_half else R.string.cd_toggle_width_to_full),
+                    weight = 1.15f,
+                    active = fullWidthSymbols,
+                ) {
+                    fullWidthSymbols = !fullWidthSymbols
+                    renderKeys()
+                }.apply {
+                    caption = localizedString(if (fullWidthSymbols) R.string.key_full_width else R.string.key_half_width)
                 }
-                languageToggle(1.4f)
-                if (qwertySymbols) {
-                    operation(if (mode == "123") "=\\<" else "?123", localizedString(R.string.cd_symbol_page)) {
-                        changeMode(if (mode == "123") "記号" else "123")
-                    }
-                    operation(",", localizedString(R.string.cd_comma), 0.85f) { append(",") }
-                    cursorKey(-1, 0.95f)
+                if (numeric) {
+                    operation("?123", localizedString(R.string.cd_back_to_symbols), 1.0f, white = true) { changeMode("123") }
+                    val zero = displaySymbol("0")
+                    symbol(zero, 2.85f) { append(zero) }
                 } else {
-                    operation(",", localizedString(R.string.cd_comma)) { append(",") }
-                    operation(if (numeric) "?123" else "numpad", localizedString(if (numeric) R.string.cd_back_to_symbols else R.string.cd_numpad), white = true) {
-                        changeMode(if (numeric) "123" else "テンキー")
+                    operation("numpad", localizedString(R.string.cd_numpad), 0.95f, white = true) { changeMode("テンキー") }
+                    val comma = displaySymbol(",")
+                    operation(comma, localizedString(R.string.cd_comma), 0.8f) { append(comma) }.apply { caption = comma }
+                    val spaceText = if (fullWidthSymbols) "\u3000" else " "
+                    symbol(if (languageMode == "ABC") "English" else "日本語", 2.6f, 14f) { append(spaceText) }.apply {
+                        contentDescription = localizedString(R.string.cd_space_switch_keyboard, contentDescription)
+                        setOnLongClickListener {
+                            showInputMethodPicker()
+                            true
+                        }
                     }
                 }
-                if (numeric) symbol("0", 4.2f)
-                else symbol(if (languageMode == "ABC") "English" else "日本語", if (qwertySymbols) 2.7f else 4.2f, 14f) { append(" ") }.apply {
-                    contentDescription = localizedString(R.string.cd_space_switch_keyboard, contentDescription)
-                    setOnLongClickListener {
-                        showInputMethodPicker()
-                        true
-                    }
-                }
-                if (qwertySymbols) cursorKey(1, 0.95f)
-                operation(".", localizedString(R.string.cd_period), if (qwertySymbols) 0.85f else 1f) { append(".") }
-                enterKeys += operation("enter", localizedString(R.string.cd_enter_commit_newline), 1.4f, true, action = ::enter)
+                val period = displaySymbol(".")
+                operation(period, localizedString(R.string.cd_period), if (numeric) 0.9f else 0.8f) { append(period) }.apply { caption = period }
+                enterKeys += operation("enter", localizedString(R.string.cd_enter_commit_newline), 1.35f, true, action = ::enter)
             }
         }
         root?.requestApplyInsets()
@@ -2349,7 +2443,10 @@ class CommonImeService : InputMethodService() {
             numericTexts.forEach { add(it) }
             baseWithoutDynamic.forEach { add(it.candidate.text) }
         }
-        val dynamicDates = DateTimeCandidates.candidatesFor(sourceReading).filterNot { it.text in existingTexts }
+        val dynamicDates = (DateTimeCandidates.candidatesFor(sourceReading) +
+            DateTimeCandidates.fullWidthNumericCandidatesFor(sourceReading) +
+            SymbolCatalog.candidatesForReading(sourceReading))
+            .filterNot { it.text in existingTexts }
         dynamicDates.forEach { existingTexts.add(it.text) }
         val phrasePreds = if (allowUserPrefix) {
             CommonPhrasePredictions.predictionsFor(sourceReading, 2).filterNot { it.text in existingTexts }
@@ -2541,7 +2638,7 @@ class CommonImeService : InputMethodService() {
             keyboardHeader?.background = headerBackground(liveAccent = liveAccent)
         }
         val showCandidates = mode == "あ" && !password && (reading.isNotEmpty() || showingNext)
-        val showIdleBrand = idleBrandBarEnabled && reading.isEmpty() && !showingNext && !compactHardwareBar && mode != "絵文字"
+        val showIdleBrand = idleBrandBarEnabled && reading.isEmpty() && !showingNext && !compactHardwareBar && mode != "絵文字" && mode != "記号一覧"
         candidates?.visibility = if (showCandidates) View.VISIBLE else View.GONE
         idleBrandBar?.visibility = if (showIdleBrand) View.VISIBLE else View.GONE
         if (showIdleBrand) updateIdleBrandBar()
@@ -2614,7 +2711,18 @@ class CommonImeService : InputMethodService() {
             else list.indexOfFirst { it.nativeIndex == rawSelected }
         } else -1
         updateHardwareModeBadge()
-        keys?.visibility = if (compactHardwareBar && mode != "絵文字") View.GONE else View.VISIBLE
+        if (candidatesExpanded && (!showCandidates || list.isEmpty() || compactHardwareBar)) {
+            setCandidatesExpanded(false)
+        }
+        expandCandidatesKey?.apply {
+            val canExpand = showCandidates && list.size > 1 && !compactHardwareBar
+            visibility = if (canExpand) View.VISIBLE else View.GONE
+            symbol = if (candidatesExpanded) "expand_up" else "expand_down"
+            contentDescription = localizedString(if (candidatesExpanded) R.string.cd_collapse_candidates else R.string.cd_expand_candidates)
+        }
+        val hideSoftKeys = (compactHardwareBar && mode != "絵文字" && mode != "記号一覧") || candidatesExpanded
+        keys?.visibility = if (hideSoftKeys) View.GONE else View.VISIBLE
+        expandedCandidatesView?.visibility = if (candidatesExpanded && !compactHardwareBar) View.VISIBLE else View.GONE
         if (reading.isEmpty() && !showingNext && compactHardwareBar) {
             status?.text = localizedString(if (mode == "あ") R.string.hw_status_japanese else R.string.hw_status_english)
         }
@@ -2645,6 +2753,7 @@ class CommonImeService : InputMethodService() {
                     )
                 }
                 shownSelected = selected
+                if (candidatesExpanded) populateExpandedCandidates()
             }
             if (selected >= 0) strip.reveal(selected)
             return
@@ -2652,33 +2761,40 @@ class CommonImeService : InputMethodService() {
         shownCandidates = list
         shownConverting = modeConverting
         shownSelected = selected
-        strip.showCandidates(list.mapIndexed { index, entry ->
-            val candidate = entry.candidate
-            val role = candidateRole(candidate, showingNext)
-            val isExternal = candidate.flags and (NativeEngine.FLAG_USER_DICT or NativeEngine.FLAG_DYNAMIC) != 0
-            val canForget = !showingNext && !privateMode &&
-                candidate.flags and NativeEngine.FLAG_LEARNED != 0 &&
-                !isExternal &&
-                candidate.flags and NativeEngine.FLAG_PREFIX == 0
-            candidateButton(formatCandidateLabel(candidate, showingNext), index == selected, role) {
-                selectDisplayedCandidate(index)
-            }.apply {
-                if (canForget) {
-                    setOnLongClickListener { view ->
-                        if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        showForgetPopup(view, candidate)
-                        true
-                    }
-                }
-                val spokenLabel = localizedCandidateLabel(candidate)
-                contentDescription = when {
-                    showingNext -> localizedString(R.string.cd_candidate_next, candidate.text)
-                    candidate.flags and NativeEngine.FLAG_PREFIX != 0 -> localizedString(R.string.cd_candidate_prefix, candidate.text)
-                    canForget -> localizedString(R.string.cd_candidate_forget, spokenLabel)
-                    else -> spokenLabel
+        strip.showCandidates(buildCandidateButtons(list, selected, showingNext), selected)
+        if (candidatesExpanded) populateExpandedCandidates()
+    }
+
+    private fun buildCandidateButtons(
+        list: List<DisplayedCandidate>,
+        selected: Int,
+        showingNext: Boolean,
+    ): List<Button> = list.mapIndexed { index, entry ->
+        val candidate = entry.candidate
+        val role = candidateRole(candidate, showingNext)
+        val isExternal = candidate.flags and (NativeEngine.FLAG_USER_DICT or NativeEngine.FLAG_DYNAMIC) != 0
+        val canForget = !showingNext && !privateMode &&
+            candidate.flags and NativeEngine.FLAG_LEARNED != 0 &&
+            !isExternal &&
+            candidate.flags and NativeEngine.FLAG_PREFIX == 0
+        candidateButton(formatCandidateLabel(candidate, showingNext), index == selected, role) {
+            selectDisplayedCandidate(index)
+        }.apply {
+            if (canForget) {
+                setOnLongClickListener { view ->
+                    if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    showForgetPopup(view, candidate)
+                    true
                 }
             }
-        }, selected)
+            val spokenLabel = localizedCandidateLabel(candidate)
+            contentDescription = when {
+                showingNext -> localizedString(R.string.cd_candidate_next, candidate.text)
+                candidate.flags and NativeEngine.FLAG_PREFIX != 0 -> localizedString(R.string.cd_candidate_prefix, candidate.text)
+                canForget -> localizedString(R.string.cd_candidate_forget, spokenLabel)
+                else -> spokenLabel
+            }
+        }
     }
 
     private fun localizedString(@androidx.annotation.StringRes resId: Int, vararg args: Any): String =

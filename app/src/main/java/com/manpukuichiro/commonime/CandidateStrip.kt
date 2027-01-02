@@ -145,3 +145,88 @@ class CandidateStrip(
         }
     }
 }
+
+/**
+ * Vertically scrollable wrapped-grid view showing all conversion candidates at once
+ * when the user expands the candidate bar.
+ */
+class CandidateExpandedView(
+    context: Context,
+    private val rowHeight: Int,
+) : android.widget.ScrollView(context) {
+    private val positions = ArrayList<Pair<Int, Int>>()
+    private val density = context.resources.displayMetrics.density
+    private val hGap = (4f * density).toInt()
+    private val vGap = (4f * density).toInt()
+
+    private val content = object : ViewGroup(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val availableWidth = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(1)
+            positions.clear()
+            var x = 0
+            var y = 0
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                if (child is TextView && availableWidth > 1) {
+                    val innerWidth = (availableWidth - child.paddingLeft - child.paddingRight).toFloat()
+                    if (innerWidth > 0f) {
+                        val basePx = TypedValue.applyDimension(
+                            TypedValue.COMPLEX_UNIT_SP,
+                            CandidateStrip.BASE_TEXT_SP,
+                            resources.displayMetrics,
+                        )
+                        if (abs(child.textSize - basePx) > 0.1f) {
+                            child.setTextSize(TypedValue.COMPLEX_UNIT_SP, CandidateStrip.BASE_TEXT_SP)
+                        }
+                        val desired = Layout.getDesiredWidth(child.text, child.paint)
+                        val fittedSp = CandidateStrip.fittedTextSp(desired, innerWidth)
+                        if (fittedSp < CandidateStrip.BASE_TEXT_SP) {
+                            child.setTextSize(TypedValue.COMPLEX_UNIT_SP, fittedSp)
+                        }
+                    }
+                }
+                child.measure(
+                    MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST),
+                    MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY),
+                )
+                if (x > 0 && x + child.measuredWidth > availableWidth) {
+                    x = 0
+                    y += rowHeight + vGap
+                }
+                positions.add((paddingLeft + x) to (paddingTop + y))
+                x += child.measuredWidth + hGap
+            }
+            val totalHeight = if (childCount == 0) {
+                paddingTop + paddingBottom
+            } else {
+                paddingTop + y + rowHeight + paddingBottom
+            }
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), totalHeight)
+        }
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                val (x, y) = positions[i]
+                child.layout(x, y, x + child.measuredWidth, y + rowHeight)
+            }
+        }
+    }
+
+    init {
+        isVerticalScrollBarEnabled = true
+        isFillViewport = false
+        val pad = (6f * density).toInt()
+        content.setPadding(pad, pad, pad, pad)
+        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    fun showCandidates(buttons: List<View>) {
+        content.removeAllViews()
+        buttons.forEach { content.addView(it) }
+        scrollTo(0, 0)
+    }
+
+    val candidateCount get() = content.childCount
+    fun candidateAt(index: Int): View = content.getChildAt(index)
+}

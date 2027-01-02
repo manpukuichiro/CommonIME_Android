@@ -230,4 +230,19 @@
     <string name="cd_comma">Comma</string>
     <string name="cd_period">Period</string>
     <string name="cd_touten">Japanese comma</string>
+    <string name="cd_expand_candidates">Show all candidates</string>
+    <string name="cd_collapse_candidates">Close candidate list</string>
+    <string name="key_symbol_list">Symbols</string>
+    <string name="key_half_width">Half</string>
+    <string name="key_full_width">Full</string>
+    <string name="cd_symbol_list">Open categorized symbol list</string>
+    <string name="cd_toggle_width_to_full">Half-width mode. Switch to full-width</string>
+    <string name="cd_toggle_width_to_half">Full-width mode. Switch to half-width</string>
+    <string name="symbol_cat_common">Common</string>
+    <string name="symbol_cat_brackets">Brackets</string>
+    <string name="symbol_cat_arrows">Arrows &amp; Shapes</string>
+    <string name="symbol_cat_marks">Marks</string>
+    <string name="symbol_cat_math">Math &amp; Units</string>
+    <string name="symbol_cat_fullwidth">Full-width</string>
+    <string name="cd_symbol_back_to_keyboard">Back to keyboard</string>
 </resources>

@@ -109,12 +109,15 @@ Android 11（API 30）以降
 
 ---
 
-## 4. リリースノート（v1.49）
+## 4. リリースノート（v1.50）
 
 ```
-日本語共通ライブ入力v1.49を公開しました。
-・2〜3文字の入力から「よろしくお願いします」「お疲れ様です」「ありがとうございます」「あけましておめでとうございます」などの定番フレーズを1タップで入力できる予測候補を追加
-・学習履歴（learning.bin）からの前方一致予測に対応し、よく使う語を2文字から素早く呼び出せるように改善（プライバシー保護・学習オフ時は自動停止）
+日本語共通ライブ入力v1.50を公開しました。
+・候補バー右端に一覧展開ボタン（∨／∧）を追加し、変換候補を縦スクロールのグリッドで一望できるように改善
+・?123画面に「記号一覧」パネルを追加（よく使う／括弧／矢印・図形／記号・装飾／数学・単位／全角123の6カテゴリ）
+・数字・記号・テンキー画面に「半角／全角」切替キーを追加し、全角数字・記号をワンタップで入力可能に（日本語入力中の数字からも全角候補を提示）
+・「こめ→※」「やじるし→→←↑↓」「かっこ→（）【】」など約100語の読みから記号を変換候補へ提示
+・変換精度を改善（数詞後の助数詞探索拡張、「意図している」「公開する」等の誤変換修正）
 ```
 
 ---
@@ -193,9 +196,11 @@ Running entirely on your smartphone's CPU, these models re-rank candidates gener
 Android 11 (API 30) or later
 ```
 
-### Release notes（v1.49 / 500 chars max）
+### Release notes（v1.50 / 500 chars max）
 ```
-Japanese CommonIME v1.49:
-- Added 2–3 character common phrase predictions (everyday, business, and seasonal greetings) right after the top live-conversion candidate for one-tap completion
-- Added prefix prediction from on-device learning history so frequently used words appear after typing just 2 characters (automatically paused in private/password fields)
+Japanese CommonIME v1.50:
+- Added an expand/collapse button (∨/∧) on the candidate bar to browse all conversion candidates in a scrollable grid
+- Added a categorized Symbol Picker (Common, Brackets, Arrows & Shapes, Marks, Math & Units, Full-width) from ?123
+- Added a Half/Full-width toggle on the 123 & numpad layouts, plus full-width number candidates while typing Japanese
+- Added ~100 reading-to-symbol mappings (e.g., こめ→※, やじるし→→) and conversion accuracy improvements
 ```

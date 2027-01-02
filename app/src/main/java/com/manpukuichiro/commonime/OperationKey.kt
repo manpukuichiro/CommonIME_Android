@@ -26,6 +26,7 @@ class OperationKey(
     private val palette: KeyboardPalette = KeyboardStyle.palette(context),
     private val flat: Boolean = false,
     private val hapticEnabled: Boolean = true,
+    private val active: Boolean = false,
 ) : View(context) {
     /** Replaced in place so that a key held by another finger is not lost. */
     var symbol: String = symbol
@@ -168,7 +169,7 @@ class OperationKey(
     override fun onDraw(canvas: Canvas) {
         val accent = symbol == "enter"
         val language = symbol == "あa" || symbol == "ぁA"
-        val shiftActive = symbol == "shift_on" || symbol == "shift_lock"
+        val shiftActive = active || symbol == "shift_on" || symbol == "shift_lock"
 
         if (flat) {
             if (isPressed) {
@@ -355,6 +356,15 @@ class OperationKey(
                 path.moveTo(-direction * unit * 0.16f, -unit * 0.36f)
                 path.lineTo(direction * unit * 0.22f, 0f)
                 path.lineTo(-direction * unit * 0.16f, unit * 0.36f)
+                canvas.drawPath(path, paint)
+            }
+            "expand_down", "expand_up" -> {
+                paint.style = Paint.Style.STROKE
+                val dir = if (symbol == "expand_down") 1f else -1f
+                path.reset()
+                path.moveTo(-unit * 0.36f, -dir * unit * 0.16f)
+                path.lineTo(0f, dir * unit * 0.22f)
+                path.lineTo(unit * 0.36f, -dir * unit * 0.16f)
                 canvas.drawPath(path, paint)
             }
             "delete" -> {

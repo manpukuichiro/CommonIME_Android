@@ -230,4 +230,19 @@
     <string name="cd_comma">カンマ</string>
     <string name="cd_period">ピリオド</string>
     <string name="cd_touten">読点</string>
+    <string name="cd_expand_candidates">変換候補を一覧表示</string>
+    <string name="cd_collapse_candidates">候補一覧を閉じる</string>
+    <string name="key_symbol_list">記号一覧</string>
+    <string name="key_half_width">半角</string>
+    <string name="key_full_width">全角</string>
+    <string name="cd_symbol_list">カテゴリ別の記号一覧を開く</string>
+    <string name="cd_toggle_width_to_full">半角モード。全角に切り替え</string>
+    <string name="cd_toggle_width_to_half">全角モード。半角に切り替え</string>
+    <string name="symbol_cat_common">よく使う</string>
+    <string name="symbol_cat_brackets">括弧</string>
+    <string name="symbol_cat_arrows">矢印・図形</string>
+    <string name="symbol_cat_marks">記号・装飾</string>
+    <string name="symbol_cat_math">数学・単位</string>
+    <string name="symbol_cat_fullwidth">全角123</string>
+    <string name="cd_symbol_back_to_keyboard">文字入力に戻る</string>
 </resources>

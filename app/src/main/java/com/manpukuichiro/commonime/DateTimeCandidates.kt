@@ -272,6 +272,24 @@ object DateTimeCandidates {
         return emptyList()
     }
 
+    private val pureAsciiDigitsRegex = Regex("^[0-9]+(?:\\.[0-9]+)?$")
+    private val pureFullWidthDigitsRegex = Regex("^[０-９]+(?:．[０-９]+)?$")
+
+    /**
+     * Offers the opposite-width form (e.g. `123 → １２３`, `１２３ → 123`) when the user types
+     * pure numbers in Japanese mode.
+     */
+    fun fullWidthNumericCandidatesFor(reading: String): List<Candidate> {
+        if (reading.isEmpty()) return emptyList()
+        if (pureAsciiDigitsRegex.matches(reading)) {
+            return listOf(dynamic(SymbolCatalog.toFullWidth(reading)))
+        }
+        if (pureFullWidthDigitsRegex.matches(reading)) {
+            return listOf(dynamic(SymbolCatalog.toHalfWidth(reading)))
+        }
+        return emptyList()
+    }
+
     /**
      * Inserts dynamic date/time candidates right after the top choice so normal
      * top-1 words (e.g. 今日, 今) stay intact while dates remain immediately tappable.
