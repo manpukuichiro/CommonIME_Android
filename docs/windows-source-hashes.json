@@ -11,10 +11,10 @@
   },
   {
     "source": "src\\ConversionCore\\ConversionSession.cpp",
-    "sha256": "5722E40A489ECA4866601695112D87E2D6E36F442B35746D6C65AA6A5AA75FE8",
-    "revision": "ccd9279",
+    "sha256": "10FFDD78B8BEAE675057C209EFD446055506D74E097BB43BD6C4B07F6F41FA0D",
+    "revision": "1d9340d",
     "hash_format": "file bytes",
-    "note": "Includes Windows 1657fd5 (SetCandidateFilter) and 63d20a0 (assembled-word learning); Android adaptations retained (no UserSettings, OrderCorrections)"
+    "note": "Includes Windows 1657fd5, 63d20a0, 4c2ebb6 (ShouldHoldLiveKana <=6 chars), and de8848d (punctuated live-whole clause split in bridge.cpp); Android adaptations retained"
   },
   {
     "source": "src\\ConversionCore\\ConversionSession.h",
@@ -25,17 +25,17 @@
   },
   {
     "source": "src\\ConversionCore\\KanaKanjiConverter.cpp",
-    "sha256": "074985A9C653E5C3429B9DAEE7CACF4B086417955DF24ABF8F6B0298F55D4F37",
-    "revision": "10edef6",
+    "sha256": "9E8F612AECA5E003A4C395FBAA1E207C73114077EF650A2926A5B703584961E3",
+    "revision": "1d9340d",
     "hash_format": "file bytes",
-    "note": "Includes Windows a9ff973, 1657fd5, ccd9279, 1e5550b, and 10edef6 (expand counter lookup limit after numerals so 一回/1回/三回/階 are reachable); Android adaptations retained"
+    "note": "Includes Windows 5e24e62 (2-pass 32-dim int8 topic embeddings with portable char16_t UTF-16LE pool) and 0fb5cd2 (prevent unknown katakana synthesis from swallowing particles); Android adaptations retained"
   },
   {
     "source": "src\\ConversionCore\\KanaKanjiConverter.h",
-    "sha256": "9CE9C2562943D6A02943D505231D6EA3318D2F294AB478A5064BC23F63411B8A",
-    "revision": "ccd9279",
+    "sha256": "BAE09C0C285FD2B14024C9490C89B97568323BE2E1058DDC50892A6D8A0851C8",
+    "revision": "1d9340d",
     "hash_format": "file bytes",
-    "note": "Includes Windows a9ff973 and 1657fd5; Android adaptations retained"
+    "note": "Includes Windows 5e24e62 (ResetTopicEmbeddings / HasTopicEmbeddings / SetTopicWeight); Android adaptations retained"
   },
   {
     "source": "src\\ConversionCore\\RomajiComposer.cpp",
@@ -65,6 +65,13 @@
     "revision": "c49e182",
     "hash_format": "file bytes",
     "note": "llm-jp-3-1.8b hard-negative re-distilled int8 Tiny Transformer Encoder 2nd-stage reranker (CMTR v1, ~3.16MB, vocab=4096, d=256, L=4) bundled uncompressed for zero-copy APK asset mapping"
+  },
+  {
+    "source": "assets\\commonime-topic-embeddings.bin",
+    "sha256": "27B797BD5D1B3E83D65444DE174949F5F89E15278801B1CD92E9EAE7D33BE18E",
+    "revision": "5e24e62",
+    "hash_format": "file bytes",
+    "note": "32-dim int8 topic embeddings (CMTE0001, ~1.02MB) for 2-pass distant-context disambiguation, bundled uncompressed for zero-copy APK asset mapping"
   },
   {
     "source": "assets\\commonime-reranker.bin",

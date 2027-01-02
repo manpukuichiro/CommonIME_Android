@@ -22,6 +22,7 @@ class FlickKey(
     private val guideEnabled: Boolean = true,
     private val palette: KeyboardPalette = KeyboardStyle.palette(context),
     private val hapticEnabled: Boolean = true,
+    private val sensitivity: FlickSensitivity = FlickSensitivity.NORMAL,
 ) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
@@ -136,11 +137,7 @@ class FlickKey(
     }
 
     /** Scales with the key so that short landscape keys still have room to flick. */
-    private fun flickThreshold(): Float {
-        val shortSide = minOf(width, height)
-        val scaled = if (shortSide > 0) shortSide * 0.26f else 18 * density
-        return scaled.coerceIn(14 * density, 20 * density)
-    }
+    private fun flickThreshold(): Float = sensitivity.thresholdPx(width, height, density)
 
     private fun finishFlick(x: Float, y: Float, time: Long) {
         tracker.release(x, y, time)

@@ -110,6 +110,7 @@ class CommonImeService : InputMethodService() {
     private var hapticEnabled = true
     private var qwertyNumberRow = true
     private var idleBrandBarEnabled = true
+    private var flickSensitivity = FlickSensitivity.NORMAL
     private var lastResetEpoch = 0L
     // At most one preview runs; keys typed meanwhile collapse into one follow-up.
     private var previewRunning = false
@@ -177,6 +178,11 @@ class CommonImeService : InputMethodService() {
         } else if (key == KeyboardLayoutPrefs.PREF_IDLE_BRAND_BAR) {
             idleBrandBarEnabled = KeyboardLayoutPrefs.idleBrandBarEnabled(prefs)
             renderState()
+        } else if (key == FlickSensitivity.PREF_KEY) {
+            flickSensitivity = KeyboardLayoutPrefs.flickSensitivity(prefs)
+            if ((mode == "あ" && !japaneseQwerty) || mode == "絵文字") {
+                renderKeys()
+            }
         } else if (key == KeyboardLayoutPrefs.PREF_LEARNING_RESET_EPOCH) {
             syncLearningReset()
         } else if (key == "early_corrections") {
@@ -233,6 +239,7 @@ class CommonImeService : InputMethodService() {
         hapticEnabled = KeyboardLayoutPrefs.hapticEnabled(preferences)
         qwertyNumberRow = KeyboardLayoutPrefs.qwertyNumberRow(preferences)
         idleBrandBarEnabled = KeyboardLayoutPrefs.idleBrandBarEnabled(preferences)
+        flickSensitivity = KeyboardLayoutPrefs.flickSensitivity(preferences)
         lastResetEpoch = preferences.getLong(KeyboardLayoutPrefs.PREF_LEARNING_RESET_EPOCH, 0L)
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         preloadEngine()
@@ -840,6 +847,7 @@ class CommonImeService : InputMethodService() {
         hapticEnabled = nextHaptic
         qwertyNumberRow = KeyboardLayoutPrefs.qwertyNumberRow(preferences)
         idleBrandBarEnabled = KeyboardLayoutPrefs.idleBrandBarEnabled(preferences)
+        flickSensitivity = KeyboardLayoutPrefs.flickSensitivity(preferences)
         syncLearningReset()
         val next = KeyboardStyle.palette(this)
         if (lastDark != next.isDark) {
@@ -2174,7 +2182,7 @@ class CommonImeService : InputMethodService() {
                 groups.forEach { group ->
                     if (group.isEmpty()) line.operation("゛゜", localizedString(R.string.cd_modify_kana), action = ::modifyKana)
                     else line.addView(
-                        FlickKey(this, group, ::append, preferences.getBoolean("flick_guide", true), palette, hapticEnabled),
+                        FlickKey(this, group, ::append, preferences.getBoolean("flick_guide", true), palette, hapticEnabled, flickSensitivity),
                         LinearLayout.LayoutParams(0, -1, 1f),
                     )
                 }
@@ -2274,6 +2282,7 @@ class CommonImeService : InputMethodService() {
                 },
                 palette = palette,
                 hapticEnabled = hapticEnabled,
+                flickSensitivity = flickSensitivity,
             )
             emojiPicker = picker
             container.addView(picker, LinearLayout.LayoutParams(-1, keyDp(if (compactVertical) 280 else 420)))

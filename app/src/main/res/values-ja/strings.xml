@@ -38,6 +38,13 @@
     <string name="setting_flick_guide_subtitle">押下中に入力方向のガイドを表示します</string>
     <string name="setting_qwerty_number_row_title">QWERTYに数字キー段を表示</string>
     <string name="setting_qwerty_number_row_subtitle">QWERTY配列の最上段に 1〜0 の数字キーを表示します（オフにすると画面を広く使えます）</string>
+    <string name="setting_flick_sensitivity_title">フリック感度</string>
+    <string name="setting_flick_sensitivity_subtitle">フリックと判定する指の移動距離を調整します（高いほど軽い動きで反応）</string>
+    <string name="flick_sensitivity_lowest">低い</string>
+    <string name="flick_sensitivity_low">やや低</string>
+    <string name="flick_sensitivity_normal">標準</string>
+    <string name="flick_sensitivity_high">やや高</string>
+    <string name="flick_sensitivity_highest">高い</string>
     <string name="setting_keyboard_height_title">キーボードの高さ</string>
     <string name="setting_keyboard_height_subtitle">キーの高さを好みに合わせて調整します</string>
     <string name="keyboard_height_compact">小</string>

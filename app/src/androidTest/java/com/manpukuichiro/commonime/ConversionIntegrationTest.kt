@@ -959,4 +959,40 @@ class ConversionIntegrationTest {
             assertEquals(detached, count.get())
         } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
+
+    @Test fun topicEmbeddingsAndPunctuatedLiveWhole() {
+        val ctx = isolatedContext()
+        try { NativeEngine(ctx).use { engine ->
+            // 1) Unknown katakana synthesis must not swallow preceding particle の.
+            engine.run(NativeEngine.CLEAR)
+            assertEquals("友人のデニース", engine.run(NativeEngine.LIVE_WHOLE, "ゆうじんのでにーす").text)
+            engine.run(NativeEngine.CLEAR)
+            assertEquals("友達のデニース", engine.run(NativeEngine.LIVE_WHOLE, "ともだちのでにーす").text)
+
+            // 2) Punctuated live sentence converts cleanly via clause splitting.
+            engine.run(NativeEngine.CLEAR)
+            val punct = engine.run(NativeEngine.LIVE_WHOLE, "きょうは、いいてんきです。")
+            assertTrue("Expected converted punctuated sentence, got: ${punct.text}", punct.text != "きょうは、いいてんきです。" && punct.text.endsWith("。"))
+
+            // 3) Preceding-sentence topic disambiguates across 。 in LIVE_WHOLE (committed context).
+            engine.run(NativeEngine.CLEAR)
+            val acrossCommitted = engine.run(
+                NativeEngine.LIVE_WHOLE,
+                "しこうがかわった。",
+                context = "年を取って甘いものより辛いものを好むようになった。",
+            )
+            assertEquals("嗜好が変わった。", acrossCommitted.text)
+
+            // 4) Uncommitted multi-sentence LIVE_WHOLE carries topic across 。 internally.
+            engine.run(NativeEngine.CLEAR)
+            val acrossUncommitted = engine.run(
+                NativeEngine.LIVE_WHOLE,
+                "あまいりょうりよりからいりょうりをこのむようになった。しこうがかわった。",
+            )
+            assertTrue(
+                "Expected uncommitted 。-spanning live conversion to end with 嗜好が変わった。, got: ${acrossUncommitted.text}",
+                acrossUncommitted.text.endsWith("嗜好が変わった。"),
+            )
+        } } finally { ctx.filesDir.deleteRecursively() }
+    }
 }

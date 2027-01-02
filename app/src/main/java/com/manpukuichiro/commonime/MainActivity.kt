@@ -155,6 +155,15 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit().putBoolean("flick_guide", checked).apply()
             })
             addView(cardDivider())
+            addView(buildSegmentedRow(
+                title = getString(R.string.setting_flick_sensitivity_title),
+                subtitle = getString(R.string.setting_flick_sensitivity_subtitle),
+                options = FlickSensitivity.entries.map { it to getString(it.labelRes) },
+                selected = KeyboardLayoutPrefs.flickSensitivity(prefs),
+            ) { sensitivity ->
+                prefs.edit().putString(FlickSensitivity.PREF_KEY, sensitivity.prefValue).apply()
+            })
+            addView(cardDivider())
             addView(buildSwitchRow(
                 title = getString(R.string.setting_qwerty_number_row_title),
                 subtitle = getString(R.string.setting_qwerty_number_row_subtitle),

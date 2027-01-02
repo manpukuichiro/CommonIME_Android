@@ -38,6 +38,7 @@ class EmojiPickerView(
     private val expandQuery: (String, String, (List<String>) -> Unit) -> Unit,
     private val palette: KeyboardPalette = KeyboardStyle.palette(context),
     private val hapticEnabled: Boolean = true,
+    private val flickSensitivity: FlickSensitivity = FlickSensitivity.NORMAL,
 ) : LinearLayout(context) {
     private val landscape = KeyboardScreenLayout.isCompactHeight(
         resources.configuration.screenHeightDp,
@@ -431,7 +432,7 @@ class EmojiPickerView(
                 row(if (landscape) 30 else 44).apply {
                     kanaRow.forEach { kana ->
                         if (kana.isEmpty()) key("゛゜", "検索文字の濁点・半濁点・小文字") { query.modifyKana(); updateQuery() }
-                        else addView(FlickKey(context, kana, ::appendQuery, guideEnabled, palette, hapticEnabled), LayoutParams(0, -1, 1f))
+                        else addView(FlickKey(context, kana, ::appendQuery, guideEnabled, palette, hapticEnabled, flickSensitivity), LayoutParams(0, -1, 1f))
                     }
                     when (index) {
                         0 -> key("delete", "検索文字を削除") { query.delete(); updateQuery() }

@@ -34,6 +34,32 @@ enum class OneHandedMode(
     }
 }
 
+enum class FlickSensitivity(
+    val prefValue: String,
+    val label: String,
+    @get:StringRes val labelRes: Int,
+    /** Multiplier on the base flick distance threshold (lower = more sensitive). */
+    val thresholdScale: Float,
+) {
+    LOWEST("lowest", "低い", R.string.flick_sensitivity_lowest, 1.45f),
+    LOW("low", "やや低", R.string.flick_sensitivity_low, 1.20f),
+    NORMAL("normal", "標準", R.string.flick_sensitivity_normal, 1.00f),
+    HIGH("high", "やや高", R.string.flick_sensitivity_high, 0.80f),
+    HIGHEST("highest", "高い", R.string.flick_sensitivity_highest, 0.62f);
+
+    fun thresholdPx(keyWidthPx: Int, keyHeightPx: Int, density: Float): Float {
+        val shortSide = minOf(keyWidthPx, keyHeightPx)
+        val base = (if (shortSide > 0) shortSide * 0.26f else 18f * density)
+            .coerceIn(14f * density, 20f * density)
+        return (base * thresholdScale).coerceIn(8f * density, 32f * density)
+    }
+
+    companion object {
+        const val PREF_KEY = "flick_sensitivity"
+        fun fromPref(value: String?): FlickSensitivity = entries.firstOrNull { it.prefValue == value } ?: NORMAL
+    }
+}
+
 object KeyboardLayoutPrefs {
     const val PREF_HEIGHT = "keyboard_height"
     const val PREF_ONE_HANDED = "one_handed_mode"
@@ -54,6 +80,9 @@ object KeyboardLayoutPrefs {
     fun qwertyNumberRow(prefs: SharedPreferences): Boolean = prefs.getBoolean(PREF_QWERTY_NUMBER_ROW, true)
 
     fun idleBrandBarEnabled(prefs: SharedPreferences): Boolean = prefs.getBoolean(PREF_IDLE_BRAND_BAR, true)
+
+    fun flickSensitivity(prefs: SharedPreferences): FlickSensitivity =
+        FlickSensitivity.fromPref(prefs.getString(FlickSensitivity.PREF_KEY, FlickSensitivity.NORMAL.prefValue))
 
     fun scaledDp(baseDp: Int, height: KeyboardHeight, landscape: Boolean): Int {
         val scale = if (landscape) height.landscapeScale else height.portraitScale

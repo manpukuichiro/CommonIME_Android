@@ -38,6 +38,13 @@
     <string name="setting_flick_guide_subtitle">Shows directional hints while pressing a key</string>
     <string name="setting_qwerty_number_row_title">Show number row on QWERTY</string>
     <string name="setting_qwerty_number_row_subtitle">Shows 1–0 number keys on the top row of QWERTY (turn off for more screen space)</string>
+    <string name="setting_flick_sensitivity_title">Flick sensitivity</string>
+    <string name="setting_flick_sensitivity_subtitle">Adjust how far you need to swipe to trigger a flick (Higher = shorter swipe)</string>
+    <string name="flick_sensitivity_lowest">Lowest</string>
+    <string name="flick_sensitivity_low">Low</string>
+    <string name="flick_sensitivity_normal">Normal</string>
+    <string name="flick_sensitivity_high">High</string>
+    <string name="flick_sensitivity_highest">Highest</string>
     <string name="setting_keyboard_height_title">Keyboard height</string>
     <string name="setting_keyboard_height_subtitle">Adjust key height to your preference</string>
     <string name="keyboard_height_compact">Small</string>

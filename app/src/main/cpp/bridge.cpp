@@ -91,7 +91,7 @@ struct MappedFile {
 };
 struct Engine {
     MappedFile dictionary, language;
-    Asset reranker, neural, transformer;
+    Asset reranker, neural, transformer, topic;
     KanaKanjiConverter converter;
     CandidateLearning learning;
     ConversionSession session;
@@ -104,10 +104,12 @@ struct Engine {
         reranker(assets, "models/commonime-reranker.bin"),
         neural(assets, "models/commonime-neural-reranker.bin"),
         transformer(assets, "models/commonime-transformer-reranker.bin"),
+        topic(assets, "models/commonime-topic-embeddings.bin"),
         learning(learning_path, L"Android") {
         if (!converter.Reset(dictionary.bytes) || !converter.ResetLanguageModel(language.bytes) ||
             !converter.ResetReranker(reranker.bytes) || !converter.ResetNeuralReranker(neural.bytes) ||
-            !converter.ResetTransformerReranker(transformer.bytes))
+            !converter.ResetTransformerReranker(transformer.bytes) ||
+            !converter.ResetTopicEmbeddings(topic.bytes))
             throw std::runtime_error("Dictionary/model validation failed");
         (void)learning.Refresh();
     }
@@ -212,7 +214,7 @@ Java_com_manpukuichiro_commonime_NativeEngine_execute(JNIEnv* env, jobject, jlon
                 e.session.LearnLeadingSegments(static_cast<std::size_t>(value));
             }
             break;
-        case 20:
+        case 20: {
             // Whole-reading live conversion: keep the entire reading as one unit until
             // commit or explicit segment editing, while exposing segment summaries for
             // delete prefix preservation and long-clause auto-commit.
@@ -220,7 +222,68 @@ Java_com_manpukuichiro_commonime_NativeEngine_execute(JNIEnv* env, jobject, jlon
             e.preview_reading = reading;
             e.preview_context = context;
             e.preview_romaji = romaji;
+            auto is_clause_delim = [](wchar_t ch) noexcept {
+                switch (ch) {
+                case L'、': case L'。': case L'，': case L'．':
+                case L'！': case L'？': case L'!': case L'?':
+                case L'；': case L';': case L'：': case L':':
+                case L'（': case L'）': case L'(': case L')':
+                case L'「': case L'」': case L'『': case L'』':
+                case L'【': case L'】': case L'・': case L'…':
+                case L'　': case L' ': case L'\n': case L'\r':
+                    return true;
+                default:
+                    return false;
+                }
+            };
+            bool has_delim = false;
+            for (const wchar_t ch : reading) {
+                if (is_clause_delim(ch)) {
+                    has_delim = true;
+                    break;
+                }
+            }
+            std::wstring preferred_whole;
+            if (has_delim) {
+                std::wstring running_context = context;
+                std::size_t pos = 0;
+                while (pos < reading.size()) {
+                    if (is_clause_delim(reading[pos])) {
+                        preferred_whole.push_back(reading[pos]);
+                        running_context.push_back(reading[pos]);
+                        ++pos;
+                        continue;
+                    }
+                    std::size_t end = pos;
+                    while (end < reading.size() && !is_clause_delim(reading[end])) {
+                        ++end;
+                    }
+                    const std::wstring_view clause =
+                        std::wstring_view(reading).substr(pos, end - pos);
+                    auto clause_cands = e.converter.Convert(clause, running_context);
+                    if (!clause_cands.empty() && learning) {
+                        learning->ReorderCached(clause, clause_cands, running_context);
+                    }
+                    const std::wstring piece =
+                        clause_cands.empty() ? std::wstring(clause) : clause_cands.front().text;
+                    preferred_whole.append(piece);
+                    running_context.append(piece);
+                    pos = end;
+                }
+            }
             e.preview = e.converter.Convert(reading, context);
+            if (!preferred_whole.empty()) {
+                auto found = std::ranges::find(e.preview, preferred_whole, &ConversionCandidate::text);
+                if (found != e.preview.end()) {
+                    if (found != e.preview.begin()) {
+                        std::rotate(e.preview.begin(), found, std::next(found));
+                    }
+                } else {
+                    ConversionCandidate assembled;
+                    assembled.text = preferred_whole;
+                    e.preview.insert(e.preview.begin(), std::move(assembled));
+                }
+            }
             if (learning) learning->ReorderCached(reading, e.preview, context);
             e.preview = e.converter.Suggest(reading, std::move(e.preview), romaji, !romaji.empty(), context);
             KanaKanjiConverter::PromoteLiteralKatakana(reading, e.preview);
@@ -235,6 +298,7 @@ Java_com_manpukuichiro_commonime_NativeEngine_execute(JNIEnv* env, jobject, jlon
             }
             use_live_whole = true;
             break;
+        }
         case 21:
             // Forget all learned entries (any context) for (reading, surface=context).
             if (!reading.empty() && !context.empty()) {
